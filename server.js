@@ -87,13 +87,17 @@ async function getRequest(id) {
   );
   return result.rows[0] || null;
 }
-async function setDecision(id, status) {
-  await pool.query(
-    `UPDATE verification_requests
-       SET status = $2, decided_at = NOW()
-     WHERE id = $1 AND status = 'pending'`,
-    [id, status]
-  );
+function adminOptions(stage, id) {
+  return [[
+    {
+      text: "ALLOW",
+      callback_data: stage === "membership" ? `ma:${id}` : `va:${id}`
+    },
+    {
+      text: "REJECT",
+      callback_data: stage === "membership" ? `mr:${id}` : `rn:${id}`
+    }
+  ]];
 }
 
 bot.onText(/^\/myid(?:@\w+)?$/, async (msg) => {
