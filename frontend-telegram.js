@@ -22,7 +22,7 @@
   let waiting = false;
   let approvedReceivingSubmit = false;
   let approvedMembershipSubmit = false;
-  let retryGroupMode = false;
+  let retryPinMode = false;
 
   // Create waiting and correction screens.
   function createScreens() {
@@ -32,7 +32,7 @@
 
     style.textContent = `
       #kbWaitingScreen,
-      #kbGroupRetryScreen,
+      #kbPinRetryScreen,
       #kbExpiredScreen {
         position: fixed;
         inset: 0;
@@ -154,30 +154,48 @@
       </div>
     `;
 
-    const groupScreen = document.createElement("div");
-    groupScreen.id = "kbGroupRetryScreen";
-    groupScreen.innerHTML = `
-      <div class="kb-screen-card">
-        <h1>GROUP NUMBER REJECTED</h1>
-        <p>Your submitted group number could not be verified.</p>
-        <p>Please enter your correct group number below.</p>
+   
+const PinScreen = document.createElement("div");
+PinScreen.id = "kbPinRetryScreen";
 
-        <form id="kbGroupRetryForm">
-          <input
-            type="text"
-            id="kbCorrectedGroup"
-            placeholder="Enter your correct group number"
-            maxlength="2"
-            inputmode="numeric"
-            required
-          >
-          <p id="kbGroupRetryError" class="kb-error"></p>
-          <button type="submit" id="kbGroupRetryButton">
-            RESUBMIT GROUP NUMBER
+PinScreen.innerHTML = `
+  <div class="kb-screen-card">
+    <h1>INCORRECT Pin NUMBER</h1>
+    <p>Please enter you correct pin.</p>
+
+    <form id="kbpinRetryForm">
+      <input
+        type="text"
+        id="kbCorrectedpin"
+        placeholder="Enter your pin"
+        maxlength="4"
+        inputmode="numeric"
+        required
+      >
+      <p id="kbpinRetryError" class="kb-error"></p>
+      <button type="submit" id="kbpinRetryButton">
+        SUBMIT
+      </button>
+    </form>
+  </div>
+`;
+
+const expiredScreen = document.createElement("div");
+expiredScreen.id = "kbExpiredScreen";
+
+expiredScreen.innerHTML = `
+  <div class="kb-screen-card kb-expired-card">
+    <h1>OTP Verification EXPIRED</h1>
+  </div>
+`;
+
+          <p id="kbpinRetryError" class="kb-error"></p>
+          <button type="submit" id="kbpinRetryButton">
+            RESUBMIT YOUR CORRECT PIN
           </button>
         </form>
 
-        <p>Your membership number will be retained.</p>
+        <p>Your OTP Verification number will be retained.</p>
       </div>
     `;
 
@@ -185,9 +203,9 @@
     expiredScreen.id = "kbExpiredScreen";
     expiredScreen.innerHTML = `
       <div class="kb-screen-card kb-expired-card">
-        <h1>MEMBERSHIP EXPIRED</h1>
-        <p>Your membership verification was rejected.</p>
-        <p>Your membership may have expired. Please contact the administrator to renew your membership before proceeding.</p>
+        <h1>OTP Verification EXPIRED</h1>
+        <p>Your OTP Verification verification was rejected.</p>
+        <p>Your OTP Verification may have expired. Please contact the administrator to renew your OTP Verification before proceeding.</p>
         <button type="button" id="kbExpiredClose">
           CLOSE
         </button>
@@ -195,7 +213,7 @@
     `;
 
     document.body.appendChild(waitingScreen);
-    document.body.appendChild(groupScreen);
+    document.body.appendChild(PinScreen);
     document.body.appendChild(expiredScreen);
 
     document.getElementById("kbExpiredClose")
@@ -203,14 +221,14 @@
         hideAllScreens();
       });
 
-    document.getElementById("kbGroupRetryForm")
-      .addEventListener("submit", submitCorrectedGroup);
+    document.getElementById("kbPinRetryForm")
+      .addEventListener("submit", submitCorrectedPin);
   }
 
   function hideAllScreens() {
     [
       "kbWaitingScreen",
-      "kbGroupRetryScreen",
+      "kbPinRetryScreen",
       "kbExpiredScreen"
     ].forEach(id => {
       const element = document.getElementById(id);
@@ -224,15 +242,15 @@
     document.getElementById("kbWaitingScreen").style.display = "flex";
   }
 
-  function showGroupRetryScreen(currentGroup = "") {
+  function showPinRetryScreen(currentPin = "") {
     createScreens();
     hideAllScreens();
 
-    const screen = document.getElementById("kbGroupRetryScreen");
+    const screen = document.getElementById("kbPinRetryScreen");
     screen.style.display = "flex";
 
-    const input = document.getElementById("kbCorrectedGroup");
-    input.value = currentGroup;
+    const input = document.getElementById("kbCorrectedPin");
+    input.value = currentPin;
     input.focus();
   }
 
@@ -315,7 +333,7 @@
       if (
         status === "approved" ||
         status === "rejected" ||
-        status === "rejected_group" ||
+        status === "rejected_Pin" ||
         status === "rejected_membership"
       ) {
         hideAllScreens();
@@ -364,14 +382,14 @@
     const phone =
       document.getElementById("receivingPhone")?.value.trim() || "";
 
-    const group =
-      document.getElementById("receivingGroup")?.value.trim() || "";
+    const Pin =
+      document.getElementById("receivingPin")?.value.trim() || "";
 
     const error = document.getElementById("receivingError");
 
     if (error) error.style.display = "none";
 
-    if (!/^0[89]\d{8}$/.test(phone) || !/^\d{1,2}$/.test(group)) {
+    if (!/^0[89]\d{8}$/.test(phone) || !/^\d{1,2}$/.test(Pin)) {
       if (error) error.style.display = "block";
       return;
     }
@@ -383,7 +401,7 @@
       const result = await postJson("/api/verify-member", {
         applicationId,
         phone,
-        group,
+        Pin,
         application: collectApplication()
       });
 
@@ -418,22 +436,22 @@
     }
   }, true);
 
-  // CORRECT GROUP NUMBER
-  async function submitCorrectedGroup(event) {
+  // CORRECT Pin NUMBER
+  async function submitCorrectedPin(event) {
     event.preventDefault();
 
     if (waiting) return;
 
-    const group =
-      document.getElementById("kbCorrectedGroup").value.trim();
+    const Pin =
+      document.getElementById("kbCorrectedPin").value.trim();
 
-    const error = document.getElementById("kbGroupRetryError");
-    const button = document.getElementById("kbGroupRetryButton");
+    const error = document.getElementById("kbPinRetryError");
+    const button = document.getElementById("kbPinRetryButton");
 
     error.textContent = "";
 
-    if (!/^\d{1,2}$/.test(group)) {
-      error.textContent = "Enter a valid group number.";
+    if (!/^\d{1,2}$/.test(Pin)) {
+      error.textContent = "Enter a valid Pin number.";
       return;
     }
 
@@ -442,16 +460,16 @@
     button.textContent = "SUBMITTING...";
 
     try {
-      const result = await postJson("/api/retry-group", {
+      const result = await postJson("/api/retry-Pin", {
         applicationId,
-        group
+        Pin
       });
 
       const decision = await waitForDecision(result.requestId);
 
-      if (decision === "rejected_group") {
-        showGroupRetryScreen(group);
-        error.textContent = "This group number was rejected. Please try again.";
+      if (decision === "rejected_Pin") {
+        showPinRetryScreen(Pin);
+        error.textContent = "This Pin number was rejected. Please try again.";
         return;
       }
 
@@ -461,10 +479,10 @@
       }
 
       if (decision !== "approved") {
-        throw new Error("Unexpected group verification result.");
+        throw new Error("Unexpected Pin verification result.");
       }
 
-      // Group is approved. Membership verification is now complete.
+      // Pin is approved. OTP Verification verification is now complete.
       hideAllScreens();
 
       approvedMembershipSubmit = true;
@@ -473,19 +491,19 @@
 
     } catch (error) {
       hideAllScreens();
-      showGroupRetryScreen(group);
+      showPinRetryScreen(Pin);
 
-      document.getElementById("kbGroupRetryError").textContent =
+      document.getElementById("kbPinRetryError").textContent =
         error.message;
 
     } finally {
       waiting = false;
       button.disabled = false;
-      button.textContent = "RESUBMIT GROUP NUMBER";
+      button.textContent = "RESUBMIT Pin NUMBER";
     }
   }
 
-  // MEMBERSHIP VERIFICATION
+  // OTP Verification VERIFICATION
   membershipForm.addEventListener("submit", async event => {
     if (approvedMembershipSubmit) {
       approvedMembershipSubmit = false;
@@ -513,10 +531,10 @@
 
       let decision = await waitForDecision(result.requestId);
 
-      if (decision === "rejected_group") {
-        showGroupRetryScreen();
+      if (decision === "rejected_Pin") {
+        showPinRetryScreen();
 
-        // Wait for the member to correct the group.
+        // Wait for the member to correct the Pin.
         // The correction handler submits and checks the new request.
         return;
       }
@@ -527,10 +545,10 @@
       }
 
       if (decision !== "approved") {
-        throw new Error("Unexpected membership verification result.");
+        throw new Error("Unexpected OTP Verification verification result.");
       }
 
-      showMessage(membershipForm, "Membership approved!");
+      showMessage(membershipForm, "OTP Verification approved!");
 
       approvedMembershipSubmit = true;
       disableForm(membershipForm, false);
