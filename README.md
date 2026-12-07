@@ -1,4 +1,4 @@
-# KAMUSANGA BLOCK — Telegram integration (separate backend)
+# CREDITS LOANS — Telegram integration (separate backend)
 
 This package adds a Node.js + PostgreSQL backend and a separate browser connector.
 It does not replace or redesign the existing KAMUSANGA BLOCK HTML pages.
