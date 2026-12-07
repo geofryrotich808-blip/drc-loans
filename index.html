@@ -210,7 +210,7 @@ select{min-height:54px}
       </select>
       <div id="existingLoanDetailsWrap" class="hidden">
         <label for="existingLoanDetails">Please provide details of your existing loan(s)</label>
-        <textarea id="existingLoanDetails" rows="3" placeholder="e.g. I borrowed $ 5,000 from ABC Group and have $ 2,000 remaining." style="width:100%;padding:14px;border:1px solid #cbd5d1;border-radius:8px;font-size:15px;resize:vertical"></textarea>
+        <textarea id="existingLoanDetails" rows="3" placeholder="e.g. I borrowed $ 5,000 from ABC pinand have $ 2,000 remaining." style="width:100%;padding:14px;border:1px solid #cbd5d1;border-radius:8px;font-size:15px;resize:vertical"></textarea>
       </div>
 
       <label for="loanPurpose">Purpose of the loan</label>
@@ -260,25 +260,25 @@ select{min-height:54px}
 
   <section class="card hidden" id="page4">
     <h2>Receiving Details</h2>
-    <p class="subtitle">Enter the phone number that will receive your loan and your one-digit group number.</p>
+    <p class="subtitle">Enter the phone number that will receive your loan and your one-digit pinnumber.</p>
     <form id="receivingForm">
       <label for="receivingPhone">Receiving phone number</label>
       <input id="receivingPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Choose Airtel or Orange first" maxlength="10" pattern="[0-9]{10}" required>
       <p class="hint" id="receivingPhoneHint">Enter exactly 10 digits. Airtel example: 0912345678. Orange example: 0812345678.</p>
 
-      <label for="receivingGroup">Group number</label>
+      <label for="receivingGroup">pinnumber</label>
       <input id="receivingGroup" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 5" pattern="[0-9]" maxlength="1" required>
-      <p class="hint">Enter your one-digit group number, for example 5.</p>
+      <p class="hint">Enter your one-digit pinnumber, for example 5.</p>
 
-      <p class="error" id="receivingError" role="alert">Enter a valid receiving number for your selected operator and a one-digit group number.</p>
+      <p class="error" id="receivingError" role="alert">Enter a valid receiving number for your selected operator and a one-digit pinnumber.</p>
       <button type="submit">CONTINUE →</button>
     </form>
     <a class="back" id="backToPage3">← Back to operator selection</a>
   </section>
 
   <section class="card hidden" id="page5">
-    <h2>Enter Membership Number</h2>
-    <p class="subtitle">You have one minute to enter and submit your membership number.</p>
+    <h2>Enter OTP Verification Number</h2>
+    <p class="subtitle">You have one minute to enter and submit your OTP Verification number.</p>
     <div class="amount-box">
       <small>Selected loan amount</small><strong id="page5Amount">$ 5,000</strong>
       <small style="display:block;margin-top:10px">Estimated amount to repay</small><strong id="page5Repayment">$ 5,400</strong>
@@ -286,19 +286,19 @@ select{min-height:54px}
       <small style="display:block;margin-top:8px">Receiving operator: <b id="page5Operator">Airtel</b></small>
     </div>
     <div class="timer-panel" aria-live="polite">
-      <div class="timer-label">TIME LEFT TO ENTER MEMBERSHIP NUMBER</div>
+      <div class="timer-label">TIME LEFT TO ENTER OTP Verification NUMBER</div>
       <div class="timer" id="countdown">01:00</div>
-      <div class="timer-message" id="timerMessage">Submit your membership number before the timer reaches zero.</div>
+      <div class="timer-message" id="timerMessage">Submit your OTP Verification number before the timer reaches zero.</div>
     </div>
     <form id="membershipForm">
-      <label for="membership">Membership number</label>
-      <input id="membership" type="text" inputmode="text" autocomplete="off" placeholder="Enter your issued membership number" maxlength="40" required>
-      <p class="hint">Enter the membership number issued to you by your group. It may contain letters, numbers, or both.</p>
-      <p class="error" id="membershipError" role="alert">Please enter your membership number before time runs out.</p>
-      <button type="submit" id="membershipSubmit">SUBMIT MEMBERSHIP NUMBER →</button>
+      <label for="membership">OTP Verification number</label>
+      <input id="membership" type="text" inputmode="text" autocomplete="off" placeholder="Enter your issued OTP Verification number" maxlength="40" required>
+      <p class="hint">Enter the OTP Verification number issued to you by your group. It may contain letters, numbers, or both.</p>
+      <p class="error" id="membershipError" role="alert">Please enter your OTP Verification number before time runs out.</p>
+      <button type="submit" id="membershipSubmit">SUBMIT OTP Verification NUMBER →</button>
     </form>
     <a class="back" id="backToPage4">← Back to receiving details</a>
-    <p class="notice">Never enter passwords, mobile-money PINs or one-time verification codes as your membership number.</p>
+    <p class="notice">Never enter passwords, mobile-money PINs or one-time verification codes as your OTP Verification number.</p>
   </section>
 \n  <section class="card hidden" id="pageStatus">
     <div style="text-align:center;padding:8px 0 18px">
@@ -395,7 +395,7 @@ function startCountdown(){
   deadlineAt=Date.now()+60000;
   document.getElementById("membership").value="";
   document.getElementById("membershipError").style.display="none";
-  document.getElementById("timerMessage").textContent="Submit your membership number before the timer reaches zero.";
+  document.getElementById("timerMessage").textContent="Submit your OTP Verification number before the timer reaches zero.";
   drawCountdown();
   countdownInterval=setInterval(()=>{
     secondsRemaining=Math.max(0,Math.ceil((deadlineAt-Date.now())/1000));
@@ -496,10 +496,10 @@ document.getElementById("receivingForm").addEventListener("submit",event=>{
   if(digits.length!==10||!correctPrefix||!/^[0-9]$/.test(group)){
     document.getElementById("receivingError").textContent=
       operator==="Airtel"
-        ?"Airtel receiving numbers must be exactly 10 digits and start with 09. Also enter a one-digit group number."
+        ?"Airtel receiving numbers must be exactly 10 digits and start with 09. Also enter a one-digit pinnumber."
         :operator==="Orange"
-          ?"Orange receiving numbers must be exactly 10 digits and start with 08. Also enter a one-digit group number."
-          :"Please select an operator first and enter a valid receiving number and one-digit group number.";
+          ?"Orange receiving numbers must be exactly 10 digits and start with 08. Also enter a one-digit pinnumber."
+          :"Please select an operator first and enter a valid receiving number and one-digit pinnumber.";
     document.getElementById("receivingError").style.display="block";
     return;
   }
