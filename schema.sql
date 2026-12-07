@@ -7,8 +7,8 @@ CREATE TABLE IF NOT EXISTS applications (
   repayment_months INTEGER,
   operator TEXT,
   receiving_phone TEXT,
-  group_number CHAR(1),
-  membership_number TEXT,
+  pin_number CHAR(1),
+  OTP Verification_number TEXT,
   application_data JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -17,9 +17,9 @@ CREATE TABLE IF NOT EXISTS applications (
 CREATE TABLE IF NOT EXISTS verification_requests (
   id TEXT PRIMARY KEY,
   application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
-  stage TEXT NOT NULL CHECK (stage IN ('member', 'membership')),
+  stage TEXT NOT NULL CHECK (stage IN ('customer ', 'customer ship')),
   status TEXT NOT NULL DEFAULT 'pending'
-    CHECK (status IN ('pending', 'approved', 'rejected_number', 'rejected_group', 'rejected_membership')),
+    CHECK (status IN ('pending', 'approved', 'rejected_number', 'rejected_group', 'rejected_customer ship')),
   submitted_details JSONB NOT NULL DEFAULT '{}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   decided_at TIMESTAMPTZ
