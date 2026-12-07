@@ -3,22 +3,24 @@ const express = require("express");
 const rateLimit = require("express-rate-limit");
 const TelegramBot = require("node-telegram-bot-api");
 const { Pool } = require("pg");
+const crypto = require("crypto");
 require("dotenv").config();
 
 const app = express();
 app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_CHAT_ID = process.env.TELEGRAM_ADMIN_CHAT_ID;
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const ADMIN_CHAT_ID = process.env.TELEGRAM_ADMIN_CHAT_ID;
+const DATABASE_URL = process.env.DATABASE_URL;
 
-if (!process.env.DATABASE_URL || !ADMIN_CHAT_ID || !BOT_TOKEN) {
-  throw new Error("Missing DATABASE_URL, TELEGRAM_ADMIN_CHAT_ID or TELEGRAM_BOT_TOKEN");
+if (!BOT_TOKEN || !ADMIN_CHAT_ID || !DATABASE_URL) {
+  throw new Error("Missing required environment variables.");
 }
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: process.env.DATABASE_URL.includes("localhost")
+  connectionString: DATABASE_URL,
+  ssl: DATABASE_URL.includes("localhost")
     ? false
     : { rejectUnauthorized: false }
 });
@@ -27,33 +29,15 @@ const bot = new TelegramBot(BOT_TOKEN, { polling: true });
 
 app.use("/api/", rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 50
+  max: 60
 }));
 
 function newId() {
-  return require("crypto").randomUUID();
+  return crypto.randomUUID();
 }
 
 function clean(value, max = 120) {
   return String(value ?? "").trim().slice(0, max);
-}
-
-function validPhone(value) {
-  return /^\d{10}$/.test(value);
-}
-
-function validGroup(value) {
-  return /^\d{1,2}$/.test(value);
-}
-
-function adminOptions(stage, id) {
-  const allowAction = stage === "member" ? "va" : "ma";
-  const rejectAction = stage === "member" ? "vr" : "mr";
-
-  return [[
-    { text: "✅ ALLOW", callback_data: `${allowAction}:${id}` },
-    { text: "❌ REJECT", callback_data: `${rejectAction}:${id}` }
-  ]];
 }
 
 async function createRequest(stage, applicationId, details) {
@@ -61,12 +45,22 @@ async function createRequest(stage, applicationId, details) {
 
   await pool.query(
     `INSERT INTO verification_requests
-      (id, application_id, stage, status, submitted_details)
-     VALUES ($1, $2, $3, 'pending', $4::jsonb)`,
+    (id, application_id, stage, status, submitted_details)
+    VALUES ($1, $2, $3, 'pending', $4::jsonb)`,
     [id, applicationId, stage, JSON.stringify(details)]
   );
 
   return id;
+}
+
+function adminOptions(stage, id) {
+  const allow = stage === "member" ? "va" : "ma";
+  const reject = stage === "member" ? "vr" : "mr";
+
+  return [[
+    { text: "✅ ALLOW", callback_data: `${allow}:${id}` },
+    { text: "❌ REJECT", callback_data: `${reject}:${id}` }
+  ]];
 }
 
 async function sendAdminMessage(message, stage, id) {
@@ -77,195 +71,87 @@ async function sendAdminMessage(message, stage, id) {
   });
 }
 
-async function getRequest(id) {
-  const result = await pool.query(
-    `SELECT * FROM verification_requests WHERE id = $1`,
-    [id]
-  );
-
-  return result.rows[0] || null;
-}
-
-async function decideRequest(id, decision) {
-  const result = await pool.query(
-    `UPDATE verification_requests
-     SET status = $2
-     WHERE id = $1 AND status = 'pending'
-     RETURNING *`,
-    [id, decision]
-  );
-
-  return result.rows[0] || null;
-}
-
-async function notifyCustomer(applicationId, message) {
-  const result = await pool.query(
-    `SELECT application_data
-     FROM applications
-     WHERE id = $1`,
-    [applicationId]
-  );
-
-  const data = result.rows[0]?.application_data || {};
-  const chatId = data.telegramChatId;
-
-  if (chatId) {
-    await bot.sendMessage(chatId, message);
-  }
-}
-
-bot.on("callback_query", async (query) => {
-  try {
-    if (String(query.message.chat.id) !== String(ADMIN_CHAT_ID)) {
-      await bot.answerCallbackQuery(query.id, {
-        text: "Not authorized."
-      });
-      return;
-    }
-
-    const [action, id] = String(query.data || "").split(":");
-
-    const actions = {
-      va: { stage: "member", decision: "approved" },
-      vr: { stage: "member", decision: "rejected" },
-      ma: { stage: "membership", decision: "approved" },
-      mr: { stage: "membership", decision: "rejected" }
-    };
-
-    const selected = actions[action];
-
-    if (!selected) {
-      await bot.answerCallbackQuery(query.id, {
-        text: "Unknown action."
-      });
-      return;
-    }
-
-    const request = await getRequest(id);
-
-    if (!request || request.status !== "pending") {
-      await bot.answerCallbackQuery(query.id, {
-        text: "This request is no longer pending."
-      });
-      return;
-    }
-
-    if (request.stage !== selected.stage) {
-      await bot.answerCallbackQuery(query.id, {
-        text: "This button does not match the verification stage."
-      });
-      return;
-    }
-
-    const saved = await decideRequest(id, selected.decision);
-
-    if (!saved) {
-      await bot.answerCallbackQuery(query.id, {
-        text: "This request has already been decided."
-      });
-      return;
-    }
-
-    await bot.answerCallbackQuery(query.id, {
-      text: "Decision saved."
-    });
-
-    await bot.editMessageReplyMarkup(
-      { inline_keyboard: [] },
-      {
-        chat_id: query.message.chat.id,
-        message_id: query.message.message_id
-      }
-    );
-
-    if (request.stage === "member" && selected.decision === "approved") {
-      await bot.sendMessage(
-        ADMIN_CHAT_ID,
-        `PHONE AND GROUP APPROVED.\nApplication reference: ${request.application_id}\nCustomer can proceed to membership verification.`
-      );
-    } else {
-      await bot.sendMessage(
-        ADMIN_CHAT_ID,
-        `Verification ${selected.decision.toUpperCase()}.\nStage: ${request.stage}\nReference: ${request.application_id}`
-      );
-    }
-
-    if (request.stage === "membership" && selected.decision === "approved") {
-      await notifyCustomer(request.application_id,
-        "Your membership verification has been approved.");
-    }
-
-    if (selected.decision === "rejected") {
-      await notifyCustomer(request.application_id,
-        "Your verification was rejected. Please contact the administrator.");
-    }
-
-  } catch (error) {
-    console.error("Telegram decision error:", error);
-
-    try {
-      await bot.answerCallbackQuery(query.id, {
-        text: "Could not save decision."
-      });
-    } catch {}
-  }
-});
-bot.onText(/\/start/, async (msg) => {
-  if (String(msg.chat.id) === String(ADMIN_CHAT_ID)) {
-    await bot.sendMessage(
-      msg.chat.id,
-      "KAMUSANGA BLOCK Telegram verification bot is connected successfully."
-    );
-  }
-});
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/index.html");
 });
-app.get("/health", (_req, res) => {
+
+app.get("/health", (req, res) => {
   res.json({ ok: true });
 });
 
+// Check the administrator's decision.
+app.get("/api/status/:id", async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT status, stage
+       FROM verification_requests
+       WHERE id = $1`,
+      [req.params.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({
+        error: "Verification request not found."
+      });
+    }
+
+    res.json({
+      status: result.rows[0].status,
+      stage: result.rows[0].stage
+    });
+  } catch (error) {
+    console.error("Status error:", error);
+    res.status(500).json({
+      error: "Could not check verification status."
+    });
+  }
+});
+
+// First verification: phone number and group number.
 app.post("/api/verify-member", async (req, res) => {
   try {
     const body = req.body || {};
-
     const phone = clean(body.phone, 10);
     const group = clean(body.group, 2);
-    const details = body.application || {};
     const applicationId = clean(body.applicationId, 80) || newId();
+    const details = body.application || {};
 
-    if (!validPhone(phone)) {
+    if (!/^0[89]\d{8}$/.test(phone)) {
       return res.status(400).json({
         error: "Enter a valid 10-digit phone number."
       });
     }
 
-    if (!validGroup(group)) {
+    if (!/^\d{1,2}$/.test(group)) {
       return res.status(400).json({
         error: "Enter a valid group number."
       });
     }
 
     const applicant = {
-      fullName: clean(details.fullName, 100),
-      email: clean(details.email, 120),
-      contactNumber: clean(details.contactNumber, 20),
+      fullName: clean(details.fullName),
+      email: clean(details.email),
+      contactNumber: clean(details.contactNumber),
       loanAmount: Number(details.loanAmount || 0),
       repaymentMonths: Number(details.repaymentMonths || 0),
-      operator: clean(details.operator, 30),
+      operator: clean(details.operator),
       receivingPhone: phone,
-      groupNumber: group,
-      telegramChatId: clean(body.telegramChatId, 40)
+      groupNumber: group
     };
 
     await pool.query(
       `INSERT INTO applications
-       (id, full_name, email, contact_number, loan_amount,
-        repayment_months, operator, receiving_phone,
-        group_number, application_data)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
-       ON CONFLICT (id) DO UPDATE SET
+      (id, full_name, email, contact_number, loan_amount,
+       repayment_months, operator, receiving_phone,
+       group_number, application_data)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
+      ON CONFLICT (id) DO UPDATE SET
        full_name = EXCLUDED.full_name,
+       email = EXCLUDED.email,
+       contact_number = EXCLUDED.contact_number,
+       loan_amount = EXCLUDED.loan_amount,
+       repayment_months = EXCLUDED.repayment_months,
+       operator = EXCLUDED.operator,
        receiving_phone = EXCLUDED.receiving_phone,
        group_number = EXCLUDED.group_number,
        application_data = EXCLUDED.application_data,
@@ -280,7 +166,7 @@ app.post("/api/verify-member", async (req, res) => {
         applicant.operator,
         phone,
         group,
-        JSON.stringify(applicant)
+        JSON.stringify(details)
       ]
     );
 
@@ -296,27 +182,30 @@ app.post("/api/verify-member", async (req, res) => {
       `Contact: ${applicant.contactNumber}\n` +
       `Loan: $${applicant.loanAmount}\n` +
       `Period: ${applicant.repaymentMonths} months\n` +
-      `Phone: ${phone}\n` +
-      `Group: ${group}\n\n` +
-      `Please verify the phone and group details.`,
+      `Operator: ${applicant.operator}\n` +
+      `Phone submitted: ${phone}\n` +
+      `Group number: ${group}\n\n` +
+      `Please verify these details.`,
       "member",
       requestId
     );
 
     res.json({
       success: true,
-      status: "pending",
-      applicationId
+      requestId,
+      applicationId,
+      status: "pending"
     });
 
   } catch (error) {
     console.error("First verification error:", error);
     res.status(500).json({
-      error: "Could not submit verification."
+      error: "Could not submit first verification."
     });
   }
 });
 
+// Second verification: membership number.
 app.post("/api/verify-membership", async (req, res) => {
   try {
     const body = req.body || {};
@@ -325,7 +214,7 @@ app.post("/api/verify-membership", async (req, res) => {
 
     if (!applicationId || !membershipNumber) {
       return res.status(400).json({
-        error: "Application reference and membership number are required."
+        error: "Application ID and membership number are required."
       });
     }
 
@@ -370,7 +259,7 @@ app.post("/api/verify-membership", async (req, res) => {
     );
 
     await sendAdminMessage(
-      `KAMUSANGA BLOCK — MEMBERSHIP VERIFICATION\n\n` +
+      `KAMUSANGA BLOCK — SECOND VERIFICATION\n\n` +
       `Application: ${applicationId}\n` +
       `Membership number: ${membershipNumber}\n\n` +
       `Please verify the membership number.`,
@@ -380,20 +269,109 @@ app.post("/api/verify-membership", async (req, res) => {
 
     res.json({
       success: true,
-      status: "pending",
-      applicationId
+      requestId,
+      applicationId,
+      status: "pending"
     });
 
   } catch (error) {
-    console.error("Membership verification error:", error);
+    console.error("Second verification error:", error);
     res.status(500).json({
       error: "Could not submit membership verification."
     });
   }
 });
 
+// Telegram administrator decisions.
+bot.on("callback_query", async (query) => {
+  try {
+    if (String(query.message.chat.id) !== String(ADMIN_CHAT_ID)) {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Not authorized."
+      });
+      return;
+    }
+
+    const [action, id] = String(query.data || "").split(":");
+
+    const actions = {
+      va: { stage: "member", decision: "approved" },
+      vr: { stage: "member", decision: "rejected" },
+      ma: { stage: "membership", decision: "approved" },
+      mr: { stage: "membership", decision: "rejected" }
+    };
+
+    const selected = actions[action];
+
+    if (!selected) {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Unknown action."
+      });
+      return;
+    }
+
+    const result = await pool.query(
+      `UPDATE verification_requests
+       SET status = $2
+       WHERE id = $1
+       AND stage = $3
+       AND status = 'pending'
+       RETURNING application_id`,
+      [id, selected.decision, selected.stage]
+    );
+
+    if (!result.rows.length) {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Request already decided or stage mismatch."
+      });
+      return;
+    }
+
+    await bot.answerCallbackQuery(query.id, {
+      text: "Decision saved."
+    });
+
+    await bot.editMessageReplyMarkup(
+      { inline_keyboard: [] },
+      {
+        chat_id: query.message.chat.id,
+        message_id: query.message.message_id
+      }
+    );
+
+    await bot.sendMessage(
+      ADMIN_CHAT_ID,
+      `Decision recorded: ${selected.decision.toUpperCase()}\n` +
+      `Stage: ${selected.stage}\n` +
+      `Application: ${result.rows[0].application_id}`
+    );
+
+  } catch (error) {
+    console.error("Telegram callback error:", error);
+
+    try {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Could not save decision."
+      });
+    } catch {}
+  }
+});
+
+bot.onText(/\/start/, async (msg) => {
+  if (String(msg.chat.id) === String(ADMIN_CHAT_ID)) {
+    await bot.sendMessage(
+      msg.chat.id,
+      "KAMUSANGA BLOCK verification bot is connected successfully."
+    );
+  }
+});
+
+bot.on("polling_error", error => {
+  console.error("Telegram polling error:", error.message);
+});
+
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`KAMUSANGA BLOCK server running on port ${PORT}`);
+  console.log(`KAMUSANGA BLOCK running on port ${PORT}`);
 });
 
 process.on("SIGTERM", async () => {
