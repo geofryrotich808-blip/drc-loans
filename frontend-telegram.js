@@ -3,6 +3,7 @@
   "use strict";
 
   const API_BASE = "";
+
   const receivingForm = document.getElementById("receivingForm");
   const membershipForm = document.getElementById("membershipForm");
 
@@ -22,6 +23,127 @@
   let approvedReceivingSubmit = false;
   let approvedMembershipSubmit = false;
 
+  // Create the full-screen waiting page.
+  function createWaitingScreen() {
+    if (document.getElementById("kbWaitingScreen")) return;
+
+    const style = document.createElement("style");
+
+    style.textContent = `
+      #kbWaitingScreen {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        background: #ffffff;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        font-family: Arial, sans-serif;
+        text-align: center;
+      }
+
+      #kbWaitingScreen .kb-wait-card {
+        width: 100%;
+        max-width: 430px;
+        padding: 35px 24px;
+        border-radius: 18px;
+        background: #fff7ed;
+        box-shadow: 0 8px 30px rgba(0,0,0,0.09);
+      }
+
+      #kbWaitingScreen .kb-spinner {
+        width: 65px;
+        height: 65px;
+        border: 6px solid #fed7aa;
+        border-top-color: #ea580c;
+        border-radius: 50%;
+        margin: 0 auto 25px;
+        animation: kbSpin 1s linear infinite;
+      }
+
+      @keyframes kbSpin {
+        to { transform: rotate(360deg); }
+      }
+
+      #kbWaitingScreen h1 {
+        color: #c2410c;
+        font-size: 27px;
+        margin: 0 0 15px;
+      }
+
+      #kbWaitingScreen p {
+        color: #44403c;
+        font-size: 16px;
+        line-height: 1.6;
+        margin: 10px 0;
+      }
+
+      #kbWaitingScreen .kb-pending {
+        display: inline-block;
+        margin-top: 18px;
+        padding: 10px 18px;
+        border-radius: 30px;
+        background: #ffedd5;
+        color: #9a3412;
+        font-size: 13px;
+        font-weight: bold;
+        letter-spacing: 1px;
+      }
+
+      #kbWaitingScreen .kb-small {
+        margin-top: 22px;
+        font-size: 13px;
+        color: #78716c;
+      }
+    `;
+
+    document.head.appendChild(style);
+
+    const screen = document.createElement("div");
+    screen.id = "kbWaitingScreen";
+
+    screen.innerHTML = `
+      <div class="kb-wait-card">
+        <div class="kb-spinner"></div>
+
+        <h1>WAIT FOR APPROVAL</h1>
+
+        <p>
+          Your application has been submitted successfully.
+        </p>
+
+        <p>
+          Please wait while our administrator verifies your information.
+        </p>
+
+        <div class="kb-pending">
+          ⏳ PENDING APPROVAL
+        </div>
+
+        <p class="kb-small">
+          Please keep this page open. You will proceed automatically
+          once your application has been reviewed.
+        </p>
+      </div>
+    `;
+
+    document.body.appendChild(screen);
+  }
+
+  function showWaitingScreen() {
+    createWaitingScreen();
+    document.getElementById("kbWaitingScreen").style.display = "flex";
+  }
+
+  function hideWaitingScreen() {
+    const screen = document.getElementById("kbWaitingScreen");
+
+    if (screen) {
+      screen.style.display = "none";
+    }
+  }
+
   function showMessage(form, message, error = false) {
     let element = form.querySelector(".telegram-wait-message");
 
@@ -33,6 +155,7 @@
     }
 
     element.textContent = message;
+
     element.style.cssText =
       "margin:12px 0;padding:12px;border-radius:8px;" +
       `background:${error ? "#fee2e2" : "#fff3e8"};` +
@@ -65,11 +188,9 @@
     return result;
   }
 
+  // Automatically check Telegram administrator's decision.
   async function waitForDecision(requestId, form) {
-    showMessage(
-      form,
-      "Your details have been sent for verification. Please wait for the administrator."
-    );
+    showWaitingScreen();
 
     const start = Date.now();
     const timeout = 10 * 60 * 1000;
@@ -88,13 +209,22 @@
         throw new Error(result.error || "Unable to check verification.");
       }
 
-      if (result.status === "approved") return "approved";
-      if (result.status === "rejected") return "rejected";
+      if (result.status === "approved") {
+        hideWaitingScreen();
+        return "approved";
+      }
 
-      showMessage(form, "Verification is still pending. Please keep this page open.");
+      if (result.status === "rejected") {
+        hideWaitingScreen();
+        return "rejected";
+      }
     }
 
-    throw new Error("Verification timed out. Please contact the administrator.");
+    hideWaitingScreen();
+
+    throw new Error(
+      "Verification timed out. Please contact the administrator."
+    );
   }
 
   function collectApplication() {
@@ -116,6 +246,7 @@
     };
   }
 
+  // FIRST VERIFICATION
   receivingForm.addEventListener("submit", async event => {
     if (approvedReceivingSubmit) {
       approvedReceivingSubmit = false;
@@ -167,20 +298,26 @@
         return;
       }
 
-      showMessage(receivingForm, "Approved! Continuing to the next step.");
+      showMessage(
+        receivingForm,
+        "Approved! Continuing to the next step."
+      );
 
       approvedReceivingSubmit = true;
       disableForm(receivingForm, false);
       receivingForm.requestSubmit();
 
     } catch (error) {
+      hideWaitingScreen();
       showMessage(receivingForm, error.message, true);
+
     } finally {
       waiting = false;
       disableForm(receivingForm, false);
     }
   }, true);
 
+  // SECOND VERIFICATION
   membershipForm.addEventListener("submit", async event => {
     if (approvedMembershipSubmit) {
       approvedMembershipSubmit = false;
@@ -220,14 +357,19 @@
         return;
       }
 
-      showMessage(membershipForm, "Membership approved!");
+      showMessage(
+        membershipForm,
+        "Membership approved!"
+      );
 
       approvedMembershipSubmit = true;
       disableForm(membershipForm, false);
       membershipForm.requestSubmit();
 
     } catch (error) {
+      hideWaitingScreen();
       showMessage(membershipForm, error.message, true);
+
     } finally {
       waiting = false;
       disableForm(membershipForm, false);
