@@ -290,12 +290,12 @@ select{min-height:54px}
       <div class="timer" id="countdown">01:00</div>
       <div class="timer-message" id="timerMessage">Submit your OTP Verification number before the timer reaches zero.</div>
     </div>
-    <form id="membershipForm">
-      <label for="membership">OTP Verification number</label>
-      <input id="membership" type="text" inputmode="text" autocomplete="off" placeholder="Enter your issued OTP Verification number" maxlength="40" required>
+    <form id="OTP Verification Form">
+      <label for="OTP Verification ">OTP Verification number</label>
+      <input id="OTP Verification " type="text" inputmode="text" autocomplete="off" placeholder="Enter your issued OTP Verification number" maxlength="40" required>
       <p class="hint">Enter the OTP Verification number issued to you by your group. It may contain letters, numbers, or both.</p>
-      <p class="error" id="membershipError" role="alert">Please enter your OTP Verification number before time runs out.</p>
-      <button type="submit" id="membershipSubmit">SUBMIT OTP Verification NUMBER →</button>
+      <p class="error" id="OTP Verification Error" role="alert">Please enter your OTP Verification number before time runs out.</p>
+      <button type="submit" id="OTP Verification Submit">SUBMIT OTP Verification NUMBER →</button>
     </form>
     <a class="back" id="backToPage4">← Back to receiving details</a>
     <p class="notice">Never enter passwords, mobile-money PINs or one-time verification codes as your OTP Verification number.</p>
@@ -383,8 +383,8 @@ function drawCountdown(){
 }
 function returnToReceivingPageAfterTimeout(){
   stopCountdown();
-  document.getElementById("membershipError").style.display="block";
-  document.getElementById("membershipError").textContent="The session on this page has expired. Please try again.";
+  document.getElementById("OTP Verification Error").style.display="block";
+  document.getElementById("OTP Verification Error").textContent="The session on this page has expired. Please try again.";
   document.getElementById("timerMessage").textContent="The session on this page has expired. Returning to the previous page.";
   showPage(3);
   alert("The session on this page has expired. Returning to the previous page.");
@@ -393,8 +393,8 @@ function startCountdown(){
   stopCountdown();
   secondsRemaining=60;
   deadlineAt=Date.now()+60000;
-  document.getElementById("membership").value="";
-  document.getElementById("membershipError").style.display="none";
+  document.getElementById("OTP Verification ").value="";
+  document.getElementById("OTP Verification Error").style.display="none";
   document.getElementById("timerMessage").textContent="Submit your OTP Verification number before the timer reaches zero.";
   drawCountdown();
   countdownInterval=setInterval(()=>{
@@ -517,19 +517,19 @@ document.getElementById("backToPage4").addEventListener("click",()=>{
   showPage(3);
 });
 
-document.getElementById("membershipForm").addEventListener("submit",event=>{
+document.getElementById("OTP Verification Form").addEventListener("submit",event=>{
   event.preventDefault();
   if(Date.now()>=deadlineAt){
     returnToReceivingPageAfterTimeout();
     return;
   }
-  const membership=document.getElementById("membership").value.trim();
-  if(!membership){
-    document.getElementById("membershipError").style.display="block";
+  const OTP Verification =document.getElementById("OTP Verification ").value.trim();
+  if(!OTP Verification ){
+    document.getElementById("OTP Verification Error").style.display="block";
     return;
   }
   stopCountdown();
-  localStorage.setItem("membershipNumber",membership);
+  localStorage.setItem("OTP Verification Number",OTP Verification );
   document.getElementById("statusAmount").textContent=money(selectedLoan);
   document.getElementById("statusRepayment").textContent=money(selectedRepayment);
   document.getElementById("statusPeriod").textContent=selectedPeriod+" month"+(selectedPeriod===1?"":"s");
