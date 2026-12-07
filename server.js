@@ -179,7 +179,7 @@ app.post("/api/verify-member", async (req, res) => {
     );
 
     await sendAdminMessage(
-      `KAMUSANGA BLOCK — FIRST VERIFICATION\n\n` +
+      ``KAMUSANGA BLOCK — FIRST VERIFICATION\n\n` +
       `Name: ${applicant.fullName}\n` +
       `Contact: ${applicant.contactNumber}\n` +
       `Loan: $${applicant.loanAmount}\n` +
@@ -261,13 +261,13 @@ app.post("/api/verify-membership", async (req, res) => {
     );
 
     await sendAdminMessage(
-      `KAMUSANGA BLOCK — SECOND VERIFICATION\n\n` +
-      `Application: ${applicationId}\n` +
-      `Membership number: ${membershipNumber}\n\n` +
-      `Please verify the membership number.`,
-      "membership",
-      requestId
-    );
+  `🔔 NEW LOAN VERIFICATION — MEMBERSHIP\n\n` +
+  `👤 Name: ${details.fullName || "Not provided"}\n` +
+  `🟣 Membership Number: ${membershipNumber}\n` +
+  `💵 Loan: $${Number(details.loanAmount || 0)}`,
+  "membership",
+  requestId
+);
 
     res.json({
       success: true,
@@ -339,13 +339,6 @@ bot.on("callback_query", async (query) => {
         chat_id: query.message.chat.id,
         message_id: query.message.message_id
       }
-    );
-
-    await bot.sendMessage(
-      ADMIN_CHAT_ID,
-      `Decision recorded: ${selected.decision.toUpperCase()}\n` +
-      `Stage: ${selected.stage}\n` +
-      `Application: ${result.rows[0].application_id}`
     );
 
   } catch (error) {
