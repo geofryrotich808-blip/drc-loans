@@ -1,0 +1,20 @@
+{
+  "name": "kamusanga-block-telegram-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Separate Node.js and Telegram verification backend for KAMUSANGA BLOCK",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "node-telegram-bot-api": "^0.66.0",
+    "pg": "^8.13.1"
+  }
+}

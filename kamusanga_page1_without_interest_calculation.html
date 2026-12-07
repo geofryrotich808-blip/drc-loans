@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Loans - Application</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#fffaf0;color:#222;min-height:100vh}
+header{background:#087b45;color:#fff;padding:20px 7%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:23px;font-weight:bold}
+.hero{background:linear-gradient(135deg,#087b45,#0b8f4d);color:#fff;padding:48px 20px;text-align:center}
+.hero h1{font-size:30px;margin-bottom:12px}
+.hero p{font-size:15px;line-height:1.6}
+.container{max-width:480px;margin:-25px auto 35px;padding:0 15px}
+.card{background:#fff;padding:27px 23px;border-radius:15px;box-shadow:0 5px 25px rgba(0,0,0,.09)}
+h2{text-align:center;font-size:23px;margin-bottom:10px}
+.subtitle{text-align:center;color:#6b7280;font-size:14px;line-height:1.5;margin-bottom:22px}
+.amount{font-size:33px;text-align:center;color:#0b8f4d;font-weight:bold;margin:20px 0}
+input[type=range]{width:100%;accent-color:#0b8f4d}
+.range-labels{display:flex;justify-content:space-between;font-size:13px;color:#777;margin-top:9px}
+.amount-box{background:#fff3cf;padding:13px;border-radius:9px;text-align:center;margin-bottom:20px}
+.amount-box small{color:#496257}
+.amount-box strong{display:block;color:#0b8f4d;font-size:24px;margin-top:5px}
+label{display:block;font-weight:bold;font-size:14px;margin:16px 0 8px}
+input[type=tel],input[type=text]{width:100%;padding:14px;border:1px solid #cbd5d1;border-radius:8px;font-size:16px}
+input:focus{outline:2px solid #b8dfca;border-color:#0b8f4d}
+.hint{font-size:12px;color:#6b7280;margin-top:6px}
+button{width:100%;padding:15px;border:0;border-radius:8px;background:#0b8f4d;color:#fff;font-size:16px;font-weight:bold;margin-top:22px;cursor:pointer}
+button:hover{background:#087b45}
+.back{display:block;text-align:center;margin-top:17px;color:#0b8f4d;text-decoration:none;font-size:14px;cursor:pointer}
+.features{text-align:center;margin-top:24px;color:#555;line-height:2;font-size:14px}
+.notice{font-size:12px;color:#68736d;line-height:1.5;margin-top:17px;text-align:center}
+.error{color:#b42318;font-size:13px;margin-top:12px;display:none}
+footer{text-align:center;background:#087b45;color:#fff;font-size:12px;padding:20px}
+.hidden{display:none!important}
+.timer-panel{margin:0 0 20px;padding:17px 12px;text-align:center;background:#fff3e0;border:1px solid #f0a04b;border-radius:12px}
+.timer-label{font-size:13px;color:#6b5148;margin-bottom:7px}
+.timer{font-size:40px;font-weight:800;letter-spacing:2px;color:#e05a1a;font-variant-numeric:tabular-nums}
+.timer-message{font-size:12px;color:#68736d;margin-top:6px}
+.status{text-align:center;background:#fff3cf;border:1px solid #f0b323;padding:18px;border-radius:10px;margin-top:18px;line-height:1.6}
+.status strong{display:block;color:#875b00;margin-bottom:5px;font-size:18px}
+@media(max-width:500px){.hero h1{font-size:26px}}
+
+.operator-options{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0}
+.operator-choice{border:2px solid #d8e2dc;border-radius:12px;padding:18px 10px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;margin:0;transition:.15s}
+.operator-choice:has(input:checked){border-color:#0b8f4d;background:#eef8f2}
+.operator-choice input{width:18px;height:18px;accent-color:#0b8f4d}
+.operator-logo{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:white;font-size:30px;font-weight:800}
+.airtel-logo{background:#e32636}
+.orange-logo{background:#f28c18}
+.operator-name{font-size:17px;font-weight:800}
+
+
+.terms-box{margin-top:22px;padding:15px;border:1px solid #d8e2dc;border-radius:10px;background:#f8fbf9}
+.terms-heading{font-weight:800;color:#087b45;font-size:14px;margin-bottom:8px}
+.terms-copy{font-size:12px;line-height:1.55;color:#53635b}
+.terms-check{display:flex;align-items:flex-start;gap:9px;margin:14px 0 0;font-size:13px;line-height:1.45;cursor:pointer}
+.terms-check input{width:18px;height:18px;flex:0 0 18px;margin-top:1px;accent-color:#0b8f4d}
+
+
+.brand-header{background:#fff;color:#087b45;padding:12px 5%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;border-bottom:1px solid #e5e7eb;min-height:76px}
+.group-brand{font-size:clamp(17px,3vw,24px);font-weight:900;letter-spacing:1.1px;text-align:center;color:#087b45}
+.network-brand{display:flex;align-items:center;gap:8px;font-weight:900;font-size:13px;letter-spacing:.4px}
+.orange-brand{justify-self:start;color:#f28c18}
+.airtel-brand{justify-self:end;color:#e32636}
+.network-symbol{width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:22px;font-weight:900;flex:0 0 38px}
+.orange-symbol{background:#f28c18}
+.airtel-symbol{background:#e32636}
+.network-word{white-space:nowrap}
+@media(max-width:430px){
+ .brand-header{padding:10px 3%;gap:5px;min-height:66px}
+ .network-brand{gap:4px;font-size:10px}
+ .network-symbol{width:30px;height:30px;flex-basis:30px;font-size:18px}
+ .group-brand{font-size:14px;letter-spacing:.3px}
+}
+
+
+/* KAMUSANGA BLOCK brand palette: white, red, orange, yellow and green */
+body{background:#fffaf0}
+header.brand-header{background:#ffffff;border-bottom:4px solid #f0b323}
+.hero{background:linear-gradient(120deg,#0b8f4d 0%,#087b45 58%,#e87818 100%)}
+button{background:#0b8f4d}
+button:hover{background:#087b45}
+.operator-choice:has(input:checked){border-color:#0b8f4d;background:#fff3cf}
+.airtel-symbol{background:#e32636}
+.orange-symbol{background:#f28c18}
+.group-brand{color:#087b45}
+
+
+/* KAMUSANGA BLOCK requested page palette: orange, red and white */
+body{background:#ffffff;color:#252525}
+header.brand-header{background:#ffffff;border-bottom:4px solid #ef7d16}
+.group-brand{color:#d92332}
+.hero{background:linear-gradient(120deg,#e87516 0%,#f28b20 48%,#d92332 100%);color:#ffffff}
+.card{background:#ffffff;border:1px solid #f1d5c5}
+button{background:#d92332;color:#ffffff}
+button:hover{background:#b91f2b}
+.amount,.amount-box strong{color:#d92332}
+.amount-box{background:#fff3e8}
+input[type=range]{accent-color:#e87516}
+input:focus,textarea:focus,select:focus{outline:2px solid #f4b183;border-color:#e87516}
+.back{color:#d92332}
+.timer-panel{background:#fff3e8;border-color:#f3b27e}
+.timer{color:#d92332}
+.operator-choice:has(input:checked){border-color:#e87516;background:#fff3e8}
+footer{background:#d92332;color:#ffffff}
+
+
+/* Larger, clearer form fields and examples */
+input[type="text"],input[type="tel"],input[type="email"],select,textarea{
+  display:block;width:100%;max-width:100%;min-height:54px;padding:15px 16px;
+  border:1.5px solid #e7b99f;border-radius:10px;font-size:16px;
+  background:#ffffff;color:#252525;box-sizing:border-box
+}
+input[type="email"]{min-height:62px;padding:18px 16px;font-size:17px;border-width:2px}
+textarea{min-height:110px;line-height:1.5;resize:vertical}
+input::placeholder,textarea::placeholder{color:#858585;opacity:1}
+select{min-height:54px}
+
+
+.loan-slider-control{display:flex;align-items:center;gap:12px;margin:16px 0 8px}
+.loan-slider-control input[type=range]{flex:1;min-width:0;height:14px;cursor:pointer}
+.loan-adjust{width:48px;height:48px;min-width:48px;padding:0;margin:0;border:2px solid #d92332;border-radius:12px;background:#fff3e8;color:#d92332;font-size:32px;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px rgba(0,0,0,.12)}
+.loan-adjust:hover{background:#d92332;color:#fff}
+.loan-adjust:active{transform:scale(.96)}
+#loanAmount::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:30px;height:30px;border-radius:50%;background:#d92332;border:4px solid #fff;box-shadow:0 0 0 2px #d92332;cursor:grab}
+#loanAmount::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#d92332;border:4px solid #fff;box-shadow:0 0 0 2px #d92332;cursor:grab}
+@media(max-width:380px){.loan-adjust{width:42px;height:42px;min-width:42px;font-size:29px}}
+
+</style>
+</head>
+<body>
+<header class="brand-header">
+  <div class="network-brand orange-brand" aria-label="Orange">
+    <span class="network-symbol orange-symbol">O</span>
+    <span class="network-word">ORANGE</span>
+  </div>
+  <div class="group-brand">KAMUSANGA BLOCK</div>
+  <div class="network-brand airtel-brand" aria-label="Airtel">
+    <span class="network-symbol airtel-symbol">A</span>
+    <span class="network-word">AIRTEL</span>
+  </div>
+</header>
+<section class="hero">
+  <h1>Get Financial Support Today</h1>
+  <p>Choose your preferred loan amount and complete a simple application.</p>
+</section>
+<main class="container">
+  <section class="card" id="page1">
+    <h2>Select Your Loan Amount</h2>
+    <p class="subtitle">How much would you like to borrow?</p>
+    <div class="amount" id="amountDisplay">$ 5,000</div>
+    <div class="loan-slider-control">
+      <button type="button" class="loan-adjust" id="decreaseLoan" aria-label="Decrease loan amount">−</button>
+      <input type="range" id="loanAmount" min="50" max="10000" step="50" value="5000" aria-label="Loan amount">
+      <button type="button" class="loan-adjust" id="increaseLoan" aria-label="Increase loan amount">+</button>
+    </div>
+    <div class="range-labels"><span>$50</span><span>$10,000</span></div>
+
+    <label for="loanPeriod">Choose repayment period</label>
+    <div class="amount" id="periodDisplay" style="font-size:27px;margin:14px 0">1 month</div>
+    <div class="loan-slider-control month-slider-control">
+      <button type="button" class="loan-adjust" id="decreaseMonth" aria-label="Decrease repayment period">−</button>
+      <input type="range" id="loanPeriod" min="1" max="12" step="1" value="1" aria-label="Repayment period">
+      <button type="button" class="loan-adjust" id="increaseMonth" aria-label="Increase repayment period">+</button>
+    </div>
+    <div class="range-labels"><span>1 month</span><span>12 months</span></div>
+
+    <div class="amount-box" style="margin-top:18px">
+      <small>Interest rate for selected period</small>
+      <strong id="interestRateDisplay">8%</strong>
+      <small style="display:block;margin-top:12px">Estimated total amount to repay</small>
+      <strong id="repaymentDisplay">$ 5,400</strong>
+      <small id="interestDisplay" style="display:block;margin-top:6px">Interest: $ 400</small>
+    </div>
+
+    <button type="button" id="toPage2">APPLY NOW →</button>
+    <div class="features">✓ Simple application process<br>✓ Convenient online application<br>✓ Subject to eligibility and approval</div>
+  </section>
+
+  <section class="card hidden" id="page2">
+    <h2>Member & Loan Details</h2>
+    <p class="subtitle">Enter your details exactly as registered with your group.</p>
+    <div class="amount-box">
+      <small>Your selected loan amount</small><strong id="selectedAmount">$ 5,000</strong>
+      <small style="display:block;margin-top:10px">Estimated amount to repay</small><strong id="selectedRepayment">$ 5,400</strong>
+      <small id="selectedPeriod" style="display:block;margin-top:5px">1 month</small>
+    </div>
+    <form id="detailsForm">
+      <label for="fullName">Full name (as registered in your group)</label>
+      <input id="fullName" type="text" autocomplete="name" placeholder="e.g. John Kamau" maxlength="100" required>
+
+      <label for="email">Email address</label>
+      <input id="email" type="email" autocomplete="email" placeholder="e.g. johnkamau@gmail.com" maxlength="120" required>
+      <p class="hint">Enter an email address you can access, for example johnkamau@gmail.com.</p>
+
+      <label for="phone">Contact number</label>
+      <input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="e.g. 0912345678 or 0812345678" maxlength="10" pattern="[0-9]{10}" required>
+      <p class="hint">Enter exactly 10 digits: for example 0912345678 or 0812345678.</p>
+
+      <label for="nextOfKin">Next of kin contact number</label>
+      <input id="nextOfKin" type="tel" inputmode="numeric" placeholder="e.g. 0912345678" maxlength="10" pattern="[0-9]{10}" required>
+      <p class="hint">Enter the next of kin phone number using 10 digits, e.g. 0912345678.</p>
+<label for="existingLoans">Do you currently have any existing loans?</label>
+      <select id="existingLoans" required style="width:100%;padding:14px;border:1px solid #cbd5d1;border-radius:8px;font-size:16px;background:white">
+        <option value="">Select an answer</option>
+        <option value="No">No</option>
+        <option value="Yes">Yes</option>
+      </select>
+      <div id="existingLoanDetailsWrap" class="hidden">
+        <label for="existingLoanDetails">Please provide details of your existing loan(s)</label>
+        <textarea id="existingLoanDetails" rows="3" placeholder="e.g. I borrowed $ 5,000 from ABC Group and have $ 2,000 remaining." style="width:100%;padding:14px;border:1px solid #cbd5d1;border-radius:8px;font-size:15px;resize:vertical"></textarea>
+      </div>
+
+      <label for="loanPurpose">Purpose of the loan</label>
+      <input id="loanPurpose" type="text" placeholder="e.g. School fees, shop stock, farming or medical expenses" maxlength="150" required>
+
+      <label for="loanDescription">Describe what you will use the loan for</label>
+      <textarea id="loanDescription" rows="5" placeholder="Example: I need this loan to buy additional stock for my small shop. I will use the money to purchase household goods and restock fast-selling items so that I can increase sales and repay the loan on time." style="width:100%;padding:14px;border:1px solid #cbd5d1;border-radius:8px;font-size:15px;resize:vertical" required></textarea>
+      <p class="hint">Explain what you will buy or pay for and how it will help you. Write at least 30 words. Example: I will use the loan to buy stock for my shop and increase my business sales.</p>
+      <p class="hint"><span id="wordCount">0</span>/30 words minimum.</p>
+
+      <p class="error" id="detailsError" role="alert">Please complete all required fields, enter valid phone numbers and write at least 30 words about how you will use the loan.</p>
+      <button type="submit">CONTINUE →</button>
+    </form>
+    <a class="back" id="backToPage1">← Back to loan amount</a>
+  </section>
+
+
+  <section class="card hidden" id="page3">
+    <h2>Choose Your Receiving Operator</h2>
+    <p class="subtitle">Select the mobile-money operator where you want to receive your loan.</p>
+    <form id="operatorForm">
+      <div class="operator-options">
+        <label class="operator-choice">
+          <input type="radio" name="operator" value="Airtel" required>
+          <span class="operator-logo airtel-logo">A</span>
+          <span class="operator-name">Airtel</span>
+        </label>
+        <label class="operator-choice">
+          <input type="radio" name="operator" value="Orange" required>
+          <span class="operator-logo orange-logo">O</span>
+          <span class="operator-name">Orange</span>
+        </label>
+      </div>
+      <div class="terms-box">
+        <p class="terms-heading">Terms and Conditions</p>
+        <p class="terms-copy">By ticking this box, you confirm that the information you provide is accurate, you understand the interest rate and repayment estimate shown on Page 1, and you agree that your application is subject to verification and final approval. Submitting an application does not guarantee a loan. Your contact details may be used to review and communicate with you about this application. Never pay an advance fee or share your mobile-money PIN or one-time password.</p>
+        <label class="terms-check" for="acceptTerms">
+          <input type="checkbox" id="acceptTerms" required>
+          <span>I have read and agree to the Terms and Conditions.</span>
+        </label>
+      </div>
+      <p class="error" id="operatorError" role="alert">Please choose an operator and accept the Terms and Conditions.</p>
+      <button type="submit">CONTINUE →</button>
+    </form>
+    <a class="back" id="backToPage2">← Back to personal details</a>
+  </section>
+
+  <section class="card hidden" id="page4">
+    <h2>Receiving Details</h2>
+    <p class="subtitle">Enter the phone number that will receive your loan and your one-digit group number.</p>
+    <form id="receivingForm">
+      <label for="receivingPhone">Receiving phone number</label>
+      <input id="receivingPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="Choose Airtel or Orange first" maxlength="10" pattern="[0-9]{10}" required>
+      <p class="hint" id="receivingPhoneHint">Enter exactly 10 digits. Airtel example: 0912345678. Orange example: 0812345678.</p>
+
+      <label for="receivingGroup">Group number</label>
+      <input id="receivingGroup" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 5" pattern="[0-9]" maxlength="1" required>
+      <p class="hint">Enter your one-digit group number, for example 5.</p>
+
+      <p class="error" id="receivingError" role="alert">Enter a valid receiving number for your selected operator and a one-digit group number.</p>
+      <button type="submit">CONTINUE →</button>
+    </form>
+    <a class="back" id="backToPage3">← Back to operator selection</a>
+  </section>
+
+  <section class="card hidden" id="page5">
+    <h2>Enter Membership Number</h2>
+    <p class="subtitle">You have one minute to enter and submit your membership number.</p>
+    <div class="amount-box">
+      <small>Selected loan amount</small><strong id="page5Amount">$ 5,000</strong>
+      <small style="display:block;margin-top:10px">Estimated amount to repay</small><strong id="page5Repayment">$ 5,400</strong>
+      <small id="page5Period" style="display:block;margin-top:5px">1 month</small>
+      <small style="display:block;margin-top:8px">Receiving operator: <b id="page5Operator">Airtel</b></small>
+    </div>
+    <div class="timer-panel" aria-live="polite">
+      <div class="timer-label">TIME LEFT TO ENTER MEMBERSHIP NUMBER</div>
+      <div class="timer" id="countdown">01:00</div>
+      <div class="timer-message" id="timerMessage">Submit your membership number before the timer reaches zero.</div>
+    </div>
+    <form id="membershipForm">
+      <label for="membership">Membership number</label>
+      <input id="membership" type="text" inputmode="text" autocomplete="off" placeholder="Enter your issued membership number" maxlength="40" required>
+      <p class="hint">Enter the membership number issued to you by your group. It may contain letters, numbers, or both.</p>
+      <p class="error" id="membershipError" role="alert">Please enter your membership number before time runs out.</p>
+      <button type="submit" id="membershipSubmit">SUBMIT MEMBERSHIP NUMBER →</button>
+    </form>
+    <a class="back" id="backToPage4">← Back to receiving details</a>
+    <p class="notice">Never enter passwords, mobile-money PINs or one-time verification codes as your membership number.</p>
+  </section>
+\n  <section class="card hidden" id="pageStatus">
+    <div style="text-align:center;padding:8px 0 18px">
+      <div style="width:76px;height:76px;border-radius:50%;background:#fff0d6;color:#0b8f4d;display:flex;align-items:center;justify-content:center;font-size:42px;margin:0 auto 18px">✓</div>
+      <p style="color:#0b8f4d;font-weight:bold;letter-spacing:1px;font-size:12px;margin-bottom:9px">APPLICATION RECEIVED</p>
+      <h2 style="font-size:27px;color:#087b45;margin-bottom:12px">Congratulations!</h2>
+      <p style="color:#53635b;line-height:1.6;font-size:15px">You have successfully completed your loan application. Thank you for applying with Quick Loans.</p>
+    </div>
+    <div class="status" style="background:#fff3cf;border-color:#f5d58a">
+      <strong style="color:#155b91">What happens next?</strong>
+      Please allow up to <b>24 hours</b> for our team to review your application and finalize the approval decision. We will contact you through your provided phone number with an update.
+    </div>
+    <div class="amount-box" style="margin-top:20px">
+      <small>Loan amount requested</small><strong id="statusAmount">$ 5,000</strong>
+      <small style="display:block;margin-top:10px">Estimated repayment amount</small><strong id="statusRepayment">$ 5,400</strong>
+      <small id="statusPeriod" style="display:block;margin-top:5px">1 month</small>
+      <small style="display:block;margin-top:12px">Preferred receiving operator</small>
+      <strong id="statusOperator" style="font-size:18px">Airtel</strong>
+    </div>
+    <p class="notice">Your application has been received, but this message is not a loan approval or guarantee of disbursement. Final approval is subject to review and the lender's terms. Do not make advance payments to secure approval.</p>
+    <button type="button" id="closeApplication">CLOSE APPLICATION</button>
+    <p class="notice" id="closeMessage" style="display:none">Your application session is complete. You may now close this browser tab or window.</p>
+  </section>
+</main>
+<footer>&copy; 2026 QUICK LOANS. All Rights Reserved.</footer>
+<script>
+const slider=document.getElementById("loanAmount");
+const decreaseLoanButton=document.getElementById("decreaseLoan");
+const increaseLoanButton=document.getElementById("increaseLoan");
+decreaseLoanButton.addEventListener("click",()=>{
+  slider.value=Math.max(Number(slider.min),Number(slider.value)-Number(slider.step));
+  slider.dispatchEvent(new Event("input",{bubbles:true}));
+});
+increaseLoanButton.addEventListener("click",()=>{
+  slider.value=Math.min(Number(slider.max),Number(slider.value)+Number(slider.step));
+  slider.dispatchEvent(new Event("input",{bubbles:true}));
+});
+
+const monthSlider=document.getElementById("loanPeriod");
+document.getElementById("decreaseMonth").addEventListener("click",()=>{
+  monthSlider.value=Math.max(Number(monthSlider.min),Number(monthSlider.value)-1);
+  monthSlider.dispatchEvent(new Event("input",{bubbles:true}));
+});
+document.getElementById("increaseMonth").addEventListener("click",()=>{
+  monthSlider.value=Math.min(Number(monthSlider.max),Number(monthSlider.value)+1);
+  monthSlider.dispatchEvent(new Event("input",{bubbles:true}));
+});
+const pages=["page1","page2","page3","page4","page5","pageStatus"].map(id=>document.getElementById(id));
+let selectedLoan=Number(slider.value);
+let selectedPeriod=1;
+let selectedInterestRate=8;
+let selectedInterest=selectedLoan*0.08;
+let selectedRepayment=selectedLoan+selectedInterest;
+let countdownInterval=null;
+let secondsRemaining=60;
+let deadlineAt=0;
+
+function money(value){return "$ "+Number(value).toLocaleString("en-KE")}
+function showPage(index){
+  pages.forEach((page,i)=>page.classList.toggle("hidden",i!==index));
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function updateAmount(){
+  selectedLoan=Number(slider.value);
+  selectedPeriod=Number(document.getElementById("loanPeriod").value);
+  selectedInterestRate=8+(selectedPeriod-1)*3;
+  selectedInterest=selectedLoan*selectedInterestRate/100;
+  selectedRepayment=selectedLoan+selectedInterest;
+  document.getElementById("amountDisplay").textContent=money(selectedLoan);
+  document.getElementById("periodDisplay").textContent=selectedPeriod+" month"+(selectedPeriod===1?"":"s");
+  document.getElementById("interestRateDisplay").textContent=selectedInterestRate+"%";
+  document.getElementById("repaymentDisplay").textContent=money(selectedRepayment);
+  document.getElementById("interestDisplay").textContent="Interest: "+money(selectedInterest);
+}
+function stopCountdown(){
+  if(countdownInterval!==null){clearInterval(countdownInterval);countdownInterval=null;}
+}
+function drawCountdown(){
+  const mins=Math.floor(secondsRemaining/60);
+  const secs=secondsRemaining%60;
+  document.getElementById("countdown").textContent=String(mins).padStart(2,"0")+":"+String(secs).padStart(2,"0");
+}
+function returnToReceivingPageAfterTimeout(){
+  stopCountdown();
+  document.getElementById("membershipError").style.display="block";
+  document.getElementById("membershipError").textContent="The session on this page has expired. Please try again.";
+  document.getElementById("timerMessage").textContent="The session on this page has expired. Returning to the previous page.";
+  showPage(3);
+  alert("The session on this page has expired. Returning to the previous page.");
+}
+function startCountdown(){
+  stopCountdown();
+  secondsRemaining=60;
+  deadlineAt=Date.now()+60000;
+  document.getElementById("membership").value="";
+  document.getElementById("membershipError").style.display="none";
+  document.getElementById("timerMessage").textContent="Submit your membership number before the timer reaches zero.";
+  drawCountdown();
+  countdownInterval=setInterval(()=>{
+    secondsRemaining=Math.max(0,Math.ceil((deadlineAt-Date.now())/1000));
+    drawCountdown();
+    if(secondsRemaining<=0) returnToReceivingPageAfterTimeout();
+  },250);
+}
+slider.addEventListener("input",updateAmount);
+document.getElementById("loanPeriod").addEventListener("input",updateAmount);
+
+document.getElementById("toPage2").addEventListener("click",()=>{
+  updateAmount();
+  document.getElementById("selectedAmount").textContent=money(selectedLoan);
+  document.getElementById("selectedRepayment").textContent=money(selectedRepayment);
+  document.getElementById("selectedPeriod").textContent=selectedPeriod+" month"+(selectedPeriod===1?"":"s");
+  showPage(1);
+});
+document.getElementById("backToPage1").addEventListener("click",()=>showPage(0));
+
+const existingLoansSelect=document.getElementById("existingLoans");
+existingLoansSelect.addEventListener("change",()=>{
+  const wrap=document.getElementById("existingLoanDetailsWrap");
+  const field=document.getElementById("existingLoanDetails");
+  wrap.classList.toggle("hidden",existingLoansSelect.value!=="Yes");
+  field.required=existingLoansSelect.value==="Yes";
+});
+function countWords(value){
+  const trimmed=value.trim();
+  return trimmed?trimmed.split(/\s+/).length:0;
+}
+document.getElementById("loanDescription").addEventListener("input",()=>{
+  document.getElementById("wordCount").textContent=countWords(document.getElementById("loanDescription").value);
+});
+
+document.getElementById("detailsForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  const fullName=document.getElementById("fullName").value.trim();
+  const email=document.getElementById("email").value.trim();
+  const phone=document.getElementById("phone").value.trim();
+  const nextOfKin=document.getElementById("nextOfKin").value.trim();
+  const existingLoans=existingLoansSelect.value;
+  const existingLoanDetails=document.getElementById("existingLoanDetails").value.trim();
+  const loanPurpose=document.getElementById("loanPurpose").value.trim();
+  const loanDescription=document.getElementById("loanDescription").value.trim();
+  const phoneDigits=phone.replace(/\D/g,"");
+  const kinDigits=nextOfKin.replace(/\D/g,"");
+  const words=countWords(loanDescription);
+  const validContactPhone=phoneDigits.length===10&&/^(09|08)/.test(phoneDigits);
+  const validNextOfKin=kinDigits.length===10;
+  const validPhones=validContactPhone&&validNextOfKin;
+  const validExisting=existingLoans==="No"||(existingLoans==="Yes"&&existingLoanDetails.length>0);
+  if(!fullName||!email||!document.getElementById("email").checkValidity()||!validPhones||!validExisting||!loanPurpose||words<30){
+    document.getElementById("detailsError").style.display="block";
+    return;
+  }
+  document.getElementById("detailsError").style.display="none";
+  const memberDetails={fullName,email,phone,nextOfKin,existingLoans,existingLoanDetails,loanPurpose,loanDescription,loanDescriptionWordCount:words};
+  localStorage.setItem("memberApplicationDetails",JSON.stringify(memberDetails));
+  localStorage.setItem("loanAmount",String(selectedLoan));
+  localStorage.setItem("customerPhone",phone);
+  showPage(2);
+});
+
+document.getElementById("backToPage2").addEventListener("click",()=>showPage(1));
+document.getElementById("operatorForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  const choice=document.querySelector('input[name="operator"]:checked');
+  const acceptedTerms=document.getElementById("acceptTerms").checked;
+  if(!choice||!acceptedTerms){
+    document.getElementById("operatorError").style.display="block";
+    return;
+  }
+  document.getElementById("operatorError").style.display="none";
+  localStorage.setItem("receivingOperator",choice.value);
+  document.getElementById("page5Operator").textContent=choice.value;
+  const receivingPhone=document.getElementById("receivingPhone");
+  const receivingHint=document.getElementById("receivingPhoneHint");
+  if(choice.value==="Airtel"){
+    receivingPhone.placeholder="e.g. 0912345678";
+    receivingHint.textContent="Enter exactly 10 digits. Example Airtel number: 0912345678."
+  }else{
+    receivingPhone.placeholder="e.g. 0812345678";
+    receivingHint.textContent="Enter exactly 10 digits. Example Orange number: 0812345678."
+  }
+  receivingPhone.value="";
+  document.getElementById("receivingError").style.display="none";
+  showPage(3);
+});
+document.getElementById("backToPage3").addEventListener("click",()=>showPage(2));
+
+document.getElementById("receivingForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  const phone=document.getElementById("receivingPhone").value.trim();
+  const group=document.getElementById("receivingGroup").value.trim();
+  const digits=phone.replace(/\D/g,"");
+  const operator=localStorage.getItem("receivingOperator")||"";
+  const correctPrefix=operator==="Airtel"?digits.startsWith("09"):operator==="Orange"?digits.startsWith("08"):false;
+  if(digits.length!==10||!correctPrefix||!/^[0-9]$/.test(group)){
+    document.getElementById("receivingError").textContent=
+      operator==="Airtel"
+        ?"Airtel receiving numbers must be exactly 10 digits and start with 09. Also enter a one-digit group number."
+        :operator==="Orange"
+          ?"Orange receiving numbers must be exactly 10 digits and start with 08. Also enter a one-digit group number."
+          :"Please select an operator first and enter a valid receiving number and one-digit group number.";
+    document.getElementById("receivingError").style.display="block";
+    return;
+  }
+  document.getElementById("receivingError").style.display="none";
+  localStorage.setItem("receivingDetails",JSON.stringify({phone,group}));
+  document.getElementById("page5Amount").textContent=money(selectedLoan);
+  document.getElementById("page5Repayment").textContent=money(selectedRepayment);
+  document.getElementById("page5Period").textContent=selectedPeriod+" month"+(selectedPeriod===1?"":"s");
+  document.getElementById("page5Operator").textContent=localStorage.getItem("receivingOperator")||"";
+  showPage(4);
+  startCountdown();
+});
+document.getElementById("backToPage4").addEventListener("click",()=>{
+  stopCountdown();
+  showPage(3);
+});
+
+document.getElementById("membershipForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  if(Date.now()>=deadlineAt){
+    returnToReceivingPageAfterTimeout();
+    return;
+  }
+  const membership=document.getElementById("membership").value.trim();
+  if(!membership){
+    document.getElementById("membershipError").style.display="block";
+    return;
+  }
+  stopCountdown();
+  localStorage.setItem("membershipNumber",membership);
+  document.getElementById("statusAmount").textContent=money(selectedLoan);
+  document.getElementById("statusRepayment").textContent=money(selectedRepayment);
+  document.getElementById("statusPeriod").textContent=selectedPeriod+" month"+(selectedPeriod===1?"":"s");
+  const operator=localStorage.getItem("receivingOperator")||"";
+  const statusOperator=document.getElementById("statusOperator");
+  if(statusOperator) statusOperator.textContent=operator;
+  showPage(5);
+});
+
+document.getElementById("closeApplication").addEventListener("click",()=>{
+  stopCountdown();
+  pages.forEach(page=>page.classList.add("hidden"));
+  document.getElementById("closeMessage").style.display="block";
+  document.getElementById("closeMessage").scrollIntoView({behavior:"smooth",block:"center"});
+});
+updateAmount();
+</script>
+</body>
+</html>
