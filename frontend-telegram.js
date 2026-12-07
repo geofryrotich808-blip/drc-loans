@@ -8,7 +8,7 @@
   const membershipForm = document.getElementById("membershipForm");
 
   if (!receivingForm || !membershipForm) {
-    console.error("KAMUSANGA: receivingForm or membershipForm not found.");
+    console.error("KAMUSANGA: Required forms not found.");
     return;
   }
 
@@ -22,15 +22,18 @@
   let waiting = false;
   let approvedReceivingSubmit = false;
   let approvedMembershipSubmit = false;
+  let retryGroupMode = false;
 
-  // Create the full-screen waiting page.
-  function createWaitingScreen() {
+  // Create waiting and correction screens.
+  function createScreens() {
     if (document.getElementById("kbWaitingScreen")) return;
 
     const style = document.createElement("style");
 
     style.textContent = `
-      #kbWaitingScreen {
+      #kbWaitingScreen,
+      #kbGroupRetryScreen,
+      #kbExpiredScreen {
         position: fixed;
         inset: 0;
         z-index: 999999;
@@ -38,21 +41,21 @@
         display: none;
         align-items: center;
         justify-content: center;
-        padding: 24px;
+        padding: 20px;
         font-family: Arial, sans-serif;
         text-align: center;
       }
 
-      #kbWaitingScreen .kb-wait-card {
+      .kb-screen-card {
         width: 100%;
         max-width: 430px;
-        padding: 35px 24px;
+        padding: 32px 24px;
         border-radius: 18px;
         background: #fff7ed;
         box-shadow: 0 8px 30px rgba(0,0,0,0.09);
       }
 
-      #kbWaitingScreen .kb-spinner {
+      .kb-spinner {
         width: 65px;
         height: 65px;
         border: 6px solid #fed7aa;
@@ -66,20 +69,20 @@
         to { transform: rotate(360deg); }
       }
 
-      #kbWaitingScreen h1 {
+      .kb-screen-card h1 {
         color: #c2410c;
-        font-size: 27px;
+        font-size: 25px;
         margin: 0 0 15px;
       }
 
-      #kbWaitingScreen p {
+      .kb-screen-card p {
         color: #44403c;
-        font-size: 16px;
+        font-size: 15px;
         line-height: 1.6;
-        margin: 10px 0;
+        margin: 12px 0;
       }
 
-      #kbWaitingScreen .kb-pending {
+      .kb-pending {
         display: inline-block;
         margin-top: 18px;
         padding: 10px 18px;
@@ -88,60 +91,155 @@
         color: #9a3412;
         font-size: 13px;
         font-weight: bold;
-        letter-spacing: 1px;
       }
 
-      #kbWaitingScreen .kb-small {
-        margin-top: 22px;
-        font-size: 13px;
-        color: #78716c;
+      .kb-screen-card input {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 14px;
+        margin-top: 15px;
+        border: 1px solid #d6d3d1;
+        border-radius: 8px;
+        font-size: 16px;
+      }
+
+      .kb-screen-card button {
+        width: 100%;
+        padding: 14px;
+        margin-top: 15px;
+        border: none;
+        border-radius: 8px;
+        background: #ea580c;
+        color: white;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+      }
+
+      .kb-screen-card button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .kb-error {
+        color: #b91c1c !important;
+        font-size: 14px !important;
+      }
+
+      .kb-expired-card {
+        background: #fff1f2;
+      }
+
+      .kb-expired-card h1 {
+        color: #be123c;
+      }
+
+      .kb-expired-card button {
+        background: #be123c;
       }
     `;
 
     document.head.appendChild(style);
 
-    const screen = document.createElement("div");
-    screen.id = "kbWaitingScreen";
-
-    screen.innerHTML = `
-      <div class="kb-wait-card">
+    const waitingScreen = document.createElement("div");
+    waitingScreen.id = "kbWaitingScreen";
+    waitingScreen.innerHTML = `
+      <div class="kb-screen-card">
         <div class="kb-spinner"></div>
-
         <h1>WAIT FOR APPROVAL</h1>
-
-        <p>
-          Your application has been submitted successfully.
-        </p>
-
-        <p>
-          Please wait while our administrator verifies your information.
-        </p>
-
-        <div class="kb-pending">
-          ⏳ PENDING APPROVAL
-        </div>
-
-        <p class="kb-small">
-          Please keep this page open. You will proceed automatically
-          once your application has been reviewed.
-        </p>
+        <p>Your application has been submitted successfully.</p>
+        <p>Please wait while our administrator verifies your information.</p>
+        <div class="kb-pending">⏳ PENDING APPROVAL</div>
+        <p>Please keep this page open. You will proceed automatically after review.</p>
       </div>
     `;
 
-    document.body.appendChild(screen);
+    const groupScreen = document.createElement("div");
+    groupScreen.id = "kbGroupRetryScreen";
+    groupScreen.innerHTML = `
+      <div class="kb-screen-card">
+        <h1>GROUP NUMBER REJECTED</h1>
+        <p>Your submitted group number could not be verified.</p>
+        <p>Please enter your correct group number below.</p>
+
+        <form id="kbGroupRetryForm">
+          <input
+            type="text"
+            id="kbCorrectedGroup"
+            placeholder="Enter your correct group number"
+            maxlength="2"
+            inputmode="numeric"
+            required
+          >
+          <p id="kbGroupRetryError" class="kb-error"></p>
+          <button type="submit" id="kbGroupRetryButton">
+            RESUBMIT GROUP NUMBER
+          </button>
+        </form>
+
+        <p>Your membership number will be retained.</p>
+      </div>
+    `;
+
+    const expiredScreen = document.createElement("div");
+    expiredScreen.id = "kbExpiredScreen";
+    expiredScreen.innerHTML = `
+      <div class="kb-screen-card kb-expired-card">
+        <h1>MEMBERSHIP EXPIRED</h1>
+        <p>Your membership verification was rejected.</p>
+        <p>Your membership may have expired. Please contact the administrator to renew your membership before proceeding.</p>
+        <button type="button" id="kbExpiredClose">
+          CLOSE
+        </button>
+      </div>
+    `;
+
+    document.body.appendChild(waitingScreen);
+    document.body.appendChild(groupScreen);
+    document.body.appendChild(expiredScreen);
+
+    document.getElementById("kbExpiredClose")
+      .addEventListener("click", () => {
+        hideAllScreens();
+      });
+
+    document.getElementById("kbGroupRetryForm")
+      .addEventListener("submit", submitCorrectedGroup);
+  }
+
+  function hideAllScreens() {
+    [
+      "kbWaitingScreen",
+      "kbGroupRetryScreen",
+      "kbExpiredScreen"
+    ].forEach(id => {
+      const element = document.getElementById(id);
+      if (element) element.style.display = "none";
+    });
   }
 
   function showWaitingScreen() {
-    createWaitingScreen();
+    createScreens();
+    hideAllScreens();
     document.getElementById("kbWaitingScreen").style.display = "flex";
   }
 
-  function hideWaitingScreen() {
-    const screen = document.getElementById("kbWaitingScreen");
+  function showGroupRetryScreen(currentGroup = "") {
+    createScreens();
+    hideAllScreens();
 
-    if (screen) {
-      screen.style.display = "none";
-    }
+    const screen = document.getElementById("kbGroupRetryScreen");
+    screen.style.display = "flex";
+
+    const input = document.getElementById("kbCorrectedGroup");
+    input.value = currentGroup;
+    input.focus();
+  }
+
+  function showExpiredScreen() {
+    createScreens();
+    hideAllScreens();
+    document.getElementById("kbExpiredScreen").style.display = "flex";
   }
 
   function showMessage(form, message, error = false) {
@@ -188,8 +286,22 @@
     return result;
   }
 
-  // Automatically check Telegram administrator's decision.
-  async function waitForDecision(requestId, form) {
+  async function getStatus(requestId) {
+    const response = await fetch(
+      `${API_BASE}/api/status/${encodeURIComponent(requestId)}`,
+      { cache: "no-store" }
+    );
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(result.error || "Unable to check verification.");
+    }
+
+    return result.status;
+  }
+
+  async function waitForDecision(requestId) {
     showWaitingScreen();
 
     const start = Date.now();
@@ -198,29 +310,20 @@
     while (Date.now() - start < timeout) {
       await new Promise(resolve => setTimeout(resolve, 3000));
 
-      const response = await fetch(
-        `${API_BASE}/api/status/${encodeURIComponent(requestId)}`,
-        { cache: "no-store" }
-      );
+      const status = await getStatus(requestId);
 
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.error || "Unable to check verification.");
-      }
-
-      if (result.status === "approved") {
-        hideWaitingScreen();
-        return "approved";
-      }
-
-      if (result.status === "rejected") {
-        hideWaitingScreen();
-        return "rejected";
+      if (
+        status === "approved" ||
+        status === "rejected" ||
+        status === "rejected_group" ||
+        status === "rejected_membership"
+      ) {
+        hideAllScreens();
+        return status;
       }
     }
 
-    hideWaitingScreen();
+    hideAllScreens();
 
     throw new Error(
       "Verification timed out. Please contact the administrator."
@@ -284,31 +387,29 @@
         application: collectApplication()
       });
 
-      const decision = await waitForDecision(
-        result.requestId,
-        receivingForm
-      );
+      const decision = await waitForDecision(result.requestId);
 
       if (decision === "rejected") {
         showMessage(
           receivingForm,
-          "Your verification was rejected. Please contact the administrator.",
+          "Your first verification was rejected. Please contact the administrator.",
           true
         );
         return;
       }
 
-      showMessage(
-        receivingForm,
-        "Approved! Continuing to the next step."
-      );
+      if (decision !== "approved") {
+        throw new Error("Unexpected first verification result.");
+      }
+
+      showMessage(receivingForm, "Approved! Continuing to the next step.");
 
       approvedReceivingSubmit = true;
       disableForm(receivingForm, false);
       receivingForm.requestSubmit();
 
     } catch (error) {
-      hideWaitingScreen();
+      hideAllScreens();
       showMessage(receivingForm, error.message, true);
 
     } finally {
@@ -317,7 +418,74 @@
     }
   }, true);
 
-  // SECOND VERIFICATION
+  // CORRECT GROUP NUMBER
+  async function submitCorrectedGroup(event) {
+    event.preventDefault();
+
+    if (waiting) return;
+
+    const group =
+      document.getElementById("kbCorrectedGroup").value.trim();
+
+    const error = document.getElementById("kbGroupRetryError");
+    const button = document.getElementById("kbGroupRetryButton");
+
+    error.textContent = "";
+
+    if (!/^\d{1,2}$/.test(group)) {
+      error.textContent = "Enter a valid group number.";
+      return;
+    }
+
+    waiting = true;
+    button.disabled = true;
+    button.textContent = "SUBMITTING...";
+
+    try {
+      const result = await postJson("/api/retry-group", {
+        applicationId,
+        group
+      });
+
+      const decision = await waitForDecision(result.requestId);
+
+      if (decision === "rejected_group") {
+        showGroupRetryScreen(group);
+        error.textContent = "This group number was rejected. Please try again.";
+        return;
+      }
+
+      if (decision === "rejected_membership") {
+        showExpiredScreen();
+        return;
+      }
+
+      if (decision !== "approved") {
+        throw new Error("Unexpected group verification result.");
+      }
+
+      // Group is approved. Membership verification is now complete.
+      hideAllScreens();
+
+      approvedMembershipSubmit = true;
+      disableForm(membershipForm, false);
+      membershipForm.requestSubmit();
+
+    } catch (error) {
+      hideAllScreens();
+      showGroupRetryScreen(group);
+
+      document.getElementById("kbGroupRetryError").textContent =
+        error.message;
+
+    } finally {
+      waiting = false;
+      button.disabled = false;
+      button.textContent = "RESUBMIT GROUP NUMBER";
+    }
+  }
+
+  // MEMBERSHIP VERIFICATION
   membershipForm.addEventListener("submit", async event => {
     if (approvedMembershipSubmit) {
       approvedMembershipSubmit = false;
@@ -343,31 +511,33 @@
         membershipNumber
       });
 
-      const decision = await waitForDecision(
-        result.requestId,
-        membershipForm
-      );
+      let decision = await waitForDecision(result.requestId);
 
-      if (decision === "rejected") {
-        showMessage(
-          membershipForm,
-          "Your membership verification was rejected. Please contact the administrator.",
-          true
-        );
+      if (decision === "rejected_group") {
+        showGroupRetryScreen();
+
+        // Wait for the member to correct the group.
+        // The correction handler submits and checks the new request.
         return;
       }
 
-      showMessage(
-        membershipForm,
-        "Membership approved!"
-      );
+      if (decision === "rejected_membership") {
+        showExpiredScreen();
+        return;
+      }
+
+      if (decision !== "approved") {
+        throw new Error("Unexpected membership verification result.");
+      }
+
+      showMessage(membershipForm, "Membership approved!");
 
       approvedMembershipSubmit = true;
       disableForm(membershipForm, false);
       membershipForm.requestSubmit();
 
     } catch (error) {
-      hideWaitingScreen();
+      hideAllScreens();
       showMessage(membershipForm, error.message, true);
 
     } finally {
