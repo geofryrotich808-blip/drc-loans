@@ -74,7 +74,9 @@ async function sendAdminMessage(message, stage, id) {
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/index.html");
 });
-
+app.get("/frontend-telegram.js", (req, res) => {
+  res.sendFile(__dirname + "/frontend-telegram.js");
+});
 app.get("/health", (req, res) => {
   res.json({ ok: true });
 });
