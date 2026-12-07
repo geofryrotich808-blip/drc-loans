@@ -1,4 +1,4 @@
-require("dotenv").config();
+frequire("dotenv").config();
 
 const express = require("express");
 const TelegramBot = require("node-telegram-bot-api");
@@ -49,13 +49,15 @@ function validPhone(phone) {
 function validGroup(group) {
   return /^\d$/.test(group);
 }
+
 function adminOptions(stage, id) {
-  if (stage === "member") {
+  if (stage === "membership") {
     return [[
       { text: "ALLOW", callback_data: `ma:${id}` },
       { text: "REJECT", callback_data: `mr:${id}` }
     ]];
   }
+
   return [[
     { text: "ALLOW", callback_data: `va:${id}` }
   ], [
