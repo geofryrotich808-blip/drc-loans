@@ -71,17 +71,20 @@ async function sendAdminMessage(message, stage, id) {
   });
 }
 
+// Website routes
 app.get("/", (req, res) => {
   res.sendFile(__dirname + "/index.html");
 });
+
 app.get("/frontend-telegram.js", (req, res) => {
   res.sendFile(__dirname + "/frontend-telegram.js");
 });
+
 app.get("/health", (req, res) => {
   res.json({ ok: true });
 });
 
-// Check the administrator's decision.
+// Check administrator decision
 app.get("/api/status/:id", async (req, res) => {
   try {
     const result = await pool.query(
@@ -109,7 +112,7 @@ app.get("/api/status/:id", async (req, res) => {
   }
 });
 
-// First verification: phone number and group number.
+// First verification: phone and group
 app.post("/api/verify-member", async (req, res) => {
   try {
     const body = req.body || {};
@@ -179,15 +182,14 @@ app.post("/api/verify-member", async (req, res) => {
     );
 
     await sendAdminMessage(
-      ``KAMUSANGA BLOCK — FIRST VERIFICATION\n\n` +
-      `Name: ${applicant.fullName}\n` +
-      `Contact: ${applicant.contactNumber}\n` +
-      `Loan: $${applicant.loanAmount}\n` +
-      `Period: ${applicant.repaymentMonths} months\n` +
-      `Operator: ${applicant.operator}\n` +
-      `Phone submitted: ${phone}\n` +
-      `Group number: ${group}\n\n` +
-      `Please verify these details.`,
+      `🔔 KAMUSANGA BLOCK — FIRST VERIFICATION\n\n` +
+      `👤 Name: ${applicant.fullName}\n` +
+      `📞 Contact: ${applicant.contactNumber}\n` +
+      `💵 Loan: $${applicant.loanAmount}\n` +
+      `📅 Period: ${applicant.repaymentMonths} months\n` +
+      `📡 Operator: ${applicant.operator}\n` +
+      `🔵 Phone submitted: ${phone}\n` +
+      `👥 Group number: ${group}`,
       "member",
       requestId
     );
@@ -207,7 +209,7 @@ app.post("/api/verify-member", async (req, res) => {
   }
 });
 
-// Second verification: membership number.
+// Second verification: membership number
 app.post("/api/verify-membership", async (req, res) => {
   try {
     const body = req.body || {};
@@ -236,7 +238,9 @@ app.post("/api/verify-membership", async (req, res) => {
     }
 
     const application = await pool.query(
-      `SELECT id FROM applications WHERE id = $1`,
+      `SELECT id, full_name, loan_amount
+       FROM applications
+       WHERE id = $1`,
       [applicationId]
     );
 
@@ -245,6 +249,8 @@ app.post("/api/verify-membership", async (req, res) => {
         error: "Application not found."
       });
     }
+
+    const applicant = application.rows[0];
 
     await pool.query(
       `UPDATE applications
@@ -261,13 +267,13 @@ app.post("/api/verify-membership", async (req, res) => {
     );
 
     await sendAdminMessage(
-  `🔔 NEW LOAN VERIFICATION — MEMBERSHIP\n\n` +
-  `👤 Name: ${details.fullName || "Not provided"}\n` +
-  `🟣 Membership Number: ${membershipNumber}\n` +
-  `💵 Loan: $${Number(details.loanAmount || 0)}`,
-  "membership",
-  requestId
-);
+      `🔔 KAMUSANGA BLOCK — MEMBERSHIP VERIFICATION\n\n` +
+      `👤 Name: ${applicant.full_name || "Not provided"}\n` +
+      `🟣 Membership Number: ${membershipNumber}\n` +
+      `💵 Loan: $${Number(applicant.loan_amount || 0)}`,
+      "membership",
+      requestId
+    );
 
     res.json({
       success: true,
@@ -284,10 +290,13 @@ app.post("/api/verify-membership", async (req, res) => {
   }
 });
 
-// Telegram administrator decisions.
+// Telegram administrator decisions
 bot.on("callback_query", async (query) => {
   try {
-    if (String(query.message.chat.id) !== String(ADMIN_CHAT_ID)) {
+    if (
+      !query.message ||
+      String(query.message.chat.id) !== String(ADMIN_CHAT_ID)
+    ) {
       await bot.answerCallbackQuery(query.id, {
         text: "Not authorized."
       });
@@ -305,7 +314,7 @@ bot.on("callback_query", async (query) => {
 
     const selected = actions[action];
 
-    if (!selected) {
+    if (!selected || !id) {
       await bot.answerCallbackQuery(query.id, {
         text: "Unknown action."
       });
@@ -352,6 +361,7 @@ bot.on("callback_query", async (query) => {
   }
 });
 
+// Telegram start command
 bot.onText(/\/start/, async (msg) => {
   if (String(msg.chat.id) === String(ADMIN_CHAT_ID)) {
     await bot.sendMessage(
