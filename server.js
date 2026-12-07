@@ -210,7 +210,14 @@ bot.on("callback_query", async (query) => {
     } catch {}
   }
 });
-
+bot.onText(/\/start/, async (msg) => {
+  if (String(msg.chat.id) === String(ADMIN_CHAT_ID)) {
+    await bot.sendMessage(
+      msg.chat.id,
+      "KAMUSANGA BLOCK Telegram verification bot is connected successfully."
+    );
+  }
+});
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
 });
