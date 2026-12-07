@@ -1,201 +1,381 @@
-/*
- * KAMUSANGA BLOCK browser-to-backend connector.
- *
- * Add this separate file to your existing site without redesigning it:
- * <script src="/frontend-telegram.js" defer></script>
- *
- * The script intercepts only the Page 4 receiving-details form and the
- * Page 5 membership-number form. It waits for the Telegram admin decision
- * before allowing the existing page flow to continue.
- */
-(() => {
-  "use strict";
 
-  const API_BASE = ""; // Same Render service/domain as the website.
-  const receivingForm = document.getElementById("receivingForm");
-  const membershipForm = document.getElementById("membershipForm");
-  if (!receivingForm || !membershipForm) {
-    console.error("KAMUSANGA connector: expected receivingForm/membershipForm not found.");
-    return;
-  }
+const express = require("express");
+const rateLimit = require("express-rate-limit");
+const TelegramBot = require("node-telegram-bot-api");
+const { Pool } = require("pg");
+const crypto = require("crypto");
+require("dotenv").config();
 
-  let applicationId = localStorage.getItem("kbApplicationId");
-  if (!applicationId) {
-    applicationId = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
-    localStorage.setItem("kbApplicationId", applicationId);
-  }
+const app = express();
+app.use(express.json());
 
-  let approvedReceivingSubmit = false;
-  let approvedMembershipSubmit = false;
-  let waiting = false;
+const PORT = process.env.PORT || 3000;
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const ADMIN_CHAT_ID = process.env.TELEGRAM_ADMIN_CHAT_ID;
+const DATABASE_URL = process.env.DATABASE_URL;
 
-  function pageMessage(form, message, isError = false) {
-    let node = form.querySelector(".telegram-wait-message");
-    if (!node) {
-      node = document.createElement("p");
-      node.className = "telegram-wait-message";
-      node.setAttribute("role", "status");
-      node.style.cssText = "margin:12px 0;padding:12px;border-radius:8px;font-size:14px;line-height:1.45;background:#fff3e8;color:#7c2d12";
-      form.appendChild(node);
+if (!BOT_TOKEN || !ADMIN_CHAT_ID || !DATABASE_URL) {
+  throw new Error("Missing required environment variables.");
+}
+
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  ssl: DATABASE_URL.includes("localhost")
+    ? false
+    : { rejectUnauthorized: false }
+});
+
+const bot = new TelegramBot(BOT_TOKEN, { polling: true });
+
+app.use("/api/", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60
+}));
+
+function newId() {
+  return crypto.randomUUID();
+}
+
+function clean(value, max = 120) {
+  return String(value ?? "").trim().slice(0, max);
+}
+
+async function createRequest(stage, applicationId, details) {
+  const id = newId();
+
+  await pool.query(
+    `INSERT INTO verification_requests
+    (id, application_id, stage, status, submitted_details)
+    VALUES ($1, $2, $3, 'pending', $4::jsonb)`,
+    [id, applicationId, stage, JSON.stringify(details)]
+  );
+
+  return id;
+}
+
+function adminOptions(stage, id) {
+  const allow = stage === "member" ? "va" : "ma";
+  const reject = stage === "member" ? "vr" : "mr";
+
+  return [[
+    { text: "✅ ALLOW", callback_data: `${allow}:${id}` },
+    { text: "❌ REJECT", callback_data: `${reject}:${id}` }
+  ]];
+}
+
+async function sendAdminMessage(message, stage, id) {
+  return bot.sendMessage(ADMIN_CHAT_ID, message, {
+    reply_markup: {
+      inline_keyboard: adminOptions(stage, id)
     }
-    node.textContent = message;
-    node.style.background = isError ? "#fee2e2" : "#fff3e8";
-    node.style.color = isError ? "#991b1b" : "#7c2d12";
-  }
+  });
+}
 
-  function setFormDisabled(form, disabled) {
-    form.querySelectorAll("input,button,select,textarea").forEach(el => {
-      if (el.type === "hidden") return;
-      el.disabled = disabled;
-    });
-  }
+app.get("/", (req, res) => {
+  res.sendFile(__dirname + "/index.html");
+});
 
-  async function postJson(path, data) {
-    const response = await fetch(`${API_BASE}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-      cache: "no-store"
-    });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Request failed.");
-    return result;
-  }
+app.get("/health", (req, res) => {
+  res.json({ ok: true });
+});
 
-  async function waitForDecision(requestId, stage, form) {
-    pageMessage(form, "Your details have been sent for verification. Please wait for the administrator's response.");
-    const started = Date.now();
-    const timeoutMs = 10 * 60 * 1000;
-    while (Date.now() - started < timeoutMs) {
-      await new Promise(resolve => setTimeout(resolve, 2500));
-      const response = await fetch(`${API_BASE}/api/status/${encodeURIComponent(requestId)}`, {
-        cache: "no-store"
+// Check the administrator's decision.
+app.get("/api/status/:id", async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT status, stage
+       FROM verification_requests
+       WHERE id = $1`,
+      [req.params.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({
+        error: "Verification request not found."
       });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Could not check verification status.");
-
-      if (result.status === "approved") return "approved";
-      if (result.status === "rejected_number") return "rejected_number";
-      if (result.status === "rejected_group") return "rejected_group";
-      if (result.status === "rejected_membership") return "rejected_membership";
-      pageMessage(form, "Verification is still pending. Please keep this page open.");
     }
-    throw new Error("No administrator response was received within 10 minutes. Please submit again or contact the administrator.");
-  }
 
-  function collectApplication() {
-    const get = id => document.getElementById(id)?.value?.trim() || "";
-    const selectedOperator = document.querySelector('input[name="operator"]:checked');
-    return {
-      fullName: get("fullName"),
-      email: get("email"),
-      contactNumber: get("phone"),
-      nextOfKin: get("nextOfKin"),
-      existingLoans: get("existingLoans"),
-      existingLoanDetails: get("existingLoanDetails"),
-      loanPurpose: get("loanPurpose"),
-      loanDescription: get("loanDescription"),
-      loanAmount: Number(localStorage.getItem("loanAmount") || 0),
-      repaymentMonths: Number(document.getElementById("loanPeriod")?.value || 0),
-      operator: selectedOperator?.value || "",
-      receivingPhone: get("receivingPhone"),
-      groupNumber: get("receivingGroup")
+    res.json({
+      status: result.rows[0].status,
+      stage: result.rows[0].stage
+    });
+  } catch (error) {
+    console.error("Status error:", error);
+    res.status(500).json({
+      error: "Could not check verification status."
+    });
+  }
+});
+
+// First verification: phone number and group number.
+app.post("/api/verify-member", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const phone = clean(body.phone, 10);
+    const group = clean(body.group, 2);
+    const applicationId = clean(body.applicationId, 80) || newId();
+    const details = body.application || {};
+
+    if (!/^0[89]\d{8}$/.test(phone)) {
+      return res.status(400).json({
+        error: "Enter a valid 10-digit phone number."
+      });
+    }
+
+    if (!/^\d{1,2}$/.test(group)) {
+      return res.status(400).json({
+        error: "Enter a valid group number."
+      });
+    }
+
+    const applicant = {
+      fullName: clean(details.fullName),
+      email: clean(details.email),
+      contactNumber: clean(details.contactNumber),
+      loanAmount: Number(details.loanAmount || 0),
+      repaymentMonths: Number(details.repaymentMonths || 0),
+      operator: clean(details.operator),
+      receivingPhone: phone,
+      groupNumber: group
     };
-  }
 
-  receivingForm.addEventListener("submit", async event => {
-    if (approvedReceivingSubmit) {
-      approvedReceivingSubmit = false;
-      return;
-    }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (waiting) return;
-
-    const phone = document.getElementById("receivingPhone")?.value.trim() || "";
-    const group = document.getElementById("receivingGroup")?.value.trim() || "";
-    const error = document.getElementById("receivingError");
-    if (error) error.style.display = "none";
-    if (!/^0[89]\d{8}$/.test(phone) || !/^\d$/.test(group)) {
-      if (error) error.style.display = "block";
-      return;
-    }
-
-    waiting = true;
-    setFormDisabled(receivingForm, true);
-    try {
-      const result = await postJson("/api/verify-member", {
+    await pool.query(
+      `INSERT INTO applications
+      (id, full_name, email, contact_number, loan_amount,
+       repayment_months, operator, receiving_phone,
+       group_number, application_data)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb)
+      ON CONFLICT (id) DO UPDATE SET
+       full_name = EXCLUDED.full_name,
+       email = EXCLUDED.email,
+       contact_number = EXCLUDED.contact_number,
+       loan_amount = EXCLUDED.loan_amount,
+       repayment_months = EXCLUDED.repayment_months,
+       operator = EXCLUDED.operator,
+       receiving_phone = EXCLUDED.receiving_phone,
+       group_number = EXCLUDED.group_number,
+       application_data = EXCLUDED.application_data,
+       updated_at = NOW()`,
+      [
         applicationId,
+        applicant.fullName,
+        applicant.email,
+        applicant.contactNumber,
+        Number.isFinite(applicant.loanAmount) ? applicant.loanAmount : 0,
+        Number.isFinite(applicant.repaymentMonths) ? applicant.repaymentMonths : 0,
+        applicant.operator,
         phone,
         group,
-        application: collectApplication()
+        JSON.stringify(details)
+      ]
+    );
+
+    const requestId = await createRequest(
+      "member",
+      applicationId,
+      applicant
+    );
+
+    await sendAdminMessage(
+      `KAMUSANGA BLOCK — FIRST VERIFICATION\n\n` +
+      `Name: ${applicant.fullName}\n` +
+      `Contact: ${applicant.contactNumber}\n` +
+      `Loan: $${applicant.loanAmount}\n` +
+      `Period: ${applicant.repaymentMonths} months\n` +
+      `Operator: ${applicant.operator}\n` +
+      `Phone submitted: ${phone}\n` +
+      `Group number: ${group}\n\n` +
+      `Please verify these details.`,
+      "member",
+      requestId
+    );
+
+    res.json({
+      success: true,
+      requestId,
+      applicationId,
+      status: "pending"
+    });
+
+  } catch (error) {
+    console.error("First verification error:", error);
+    res.status(500).json({
+      error: "Could not submit first verification."
+    });
+  }
+});
+
+// Second verification: membership number.
+app.post("/api/verify-membership", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const applicationId = clean(body.applicationId, 80);
+    const membershipNumber = clean(body.membershipNumber, 80);
+
+    if (!applicationId || !membershipNumber) {
+      return res.status(400).json({
+        error: "Application ID and membership number are required."
       });
-      const decision = await waitForDecision(result.requestId, "member", receivingForm);
-
-      if (decision === "rejected_number") {
-        pageMessage(receivingForm, "Your phone number was rejected. Please correct the phone number and submit again.", true);
-        const input = document.getElementById("receivingPhone");
-        input.value = "";
-        input.focus();
-        return;
-      }
-      if (decision === "rejected_group") {
-        pageMessage(receivingForm, "Your group number was rejected. Please correct the group number and submit again.", true);
-        const input = document.getElementById("receivingGroup");
-        input.value = "";
-        input.focus();
-        return;
-      }
-
-      pageMessage(receivingForm, "Phone number and group number approved. Continuing…");
-      approvedReceivingSubmit = true;
-      setFormDisabled(receivingForm, false);
-      receivingForm.requestSubmit();
-    } catch (error) {
-      pageMessage(receivingForm, error.message, true);
-    } finally {
-      waiting = false;
-      setFormDisabled(receivingForm, false);
     }
-  }, true);
 
-  membershipForm.addEventListener("submit", async event => {
-    if (approvedMembershipSubmit) {
-      approvedMembershipSubmit = false;
+    const previous = await pool.query(
+      `SELECT id FROM verification_requests
+       WHERE application_id = $1
+       AND stage = 'member'
+       AND status = 'approved'
+       ORDER BY created_at DESC LIMIT 1`,
+      [applicationId]
+    );
+
+    if (!previous.rows.length) {
+      return res.status(403).json({
+        error: "First verification has not been approved."
+      });
+    }
+
+    const application = await pool.query(
+      `SELECT id FROM applications WHERE id = $1`,
+      [applicationId]
+    );
+
+    if (!application.rows.length) {
+      return res.status(404).json({
+        error: "Application not found."
+      });
+    }
+
+    await pool.query(
+      `UPDATE applications
+       SET membership_number = $2,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [applicationId, membershipNumber]
+    );
+
+    const requestId = await createRequest(
+      "membership",
+      applicationId,
+      { membershipNumber }
+    );
+
+    await sendAdminMessage(
+      `KAMUSANGA BLOCK — SECOND VERIFICATION\n\n` +
+      `Application: ${applicationId}\n` +
+      `Membership number: ${membershipNumber}\n\n` +
+      `Please verify the membership number.`,
+      "membership",
+      requestId
+    );
+
+    res.json({
+      success: true,
+      requestId,
+      applicationId,
+      status: "pending"
+    });
+
+  } catch (error) {
+    console.error("Second verification error:", error);
+    res.status(500).json({
+      error: "Could not submit membership verification."
+    });
+  }
+});
+
+// Telegram administrator decisions.
+bot.on("callback_query", async (query) => {
+  try {
+    if (String(query.message.chat.id) !== String(ADMIN_CHAT_ID)) {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Not authorized."
+      });
       return;
     }
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (waiting) return;
 
-    const membershipNumber = document.getElementById("membership")?.value.trim() || "";
-    if (!membershipNumber) return;
-    waiting = true;
-    setFormDisabled(membershipForm, true);
-    try {
-      const result = await postJson("/api/verify-membership", {
-        applicationId,
-        membershipNumber
+    const [action, id] = String(query.data || "").split(":");
+
+    const actions = {
+      va: { stage: "member", decision: "approved" },
+      vr: { stage: "member", decision: "rejected" },
+      ma: { stage: "membership", decision: "approved" },
+      mr: { stage: "membership", decision: "rejected" }
+    };
+
+    const selected = actions[action];
+
+    if (!selected) {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Unknown action."
       });
-      const decision = await waitForDecision(result.requestId, "membership", membershipForm);
-
-      if (decision === "rejected_membership") {
-        pageMessage(membershipForm, "Your membership number was rejected. Please correct it and submit again.", true);
-        const input = document.getElementById("membership");
-        input.value = "";
-        input.focus();
-        return;
-      }
-
-      pageMessage(membershipForm, "Membership number approved. Continuing…");
-      approvedMembershipSubmit = true;
-      setFormDisabled(membershipForm, false);
-      membershipForm.requestSubmit();
-    } catch (error) {
-      pageMessage(membershipForm, error.message, true);
-    } finally {
-      waiting = false;
-      setFormDisabled(membershipForm, false);
+      return;
     }
-  }, true);
-})();
+
+    const result = await pool.query(
+      `UPDATE verification_requests
+       SET status = $2
+       WHERE id = $1
+       AND stage = $3
+       AND status = 'pending'
+       RETURNING application_id`,
+      [id, selected.decision, selected.stage]
+    );
+
+    if (!result.rows.length) {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Request already decided or stage mismatch."
+      });
+      return;
+    }
+
+    await bot.answerCallbackQuery(query.id, {
+      text: "Decision saved."
+    });
+
+    await bot.editMessageReplyMarkup(
+      { inline_keyboard: [] },
+      {
+        chat_id: query.message.chat.id,
+        message_id: query.message.message_id
+      }
+    );
+
+    await bot.sendMessage(
+      ADMIN_CHAT_ID,
+      `Decision recorded: ${selected.decision.toUpperCase()}\n` +
+      `Stage: ${selected.stage}\n` +
+      `Application: ${result.rows[0].application_id}`
+    );
+
+  } catch (error) {
+    console.error("Telegram callback error:", error);
+
+    try {
+      await bot.answerCallbackQuery(query.id, {
+        text: "Could not save decision."
+      });
+    } catch {}
+  }
+});
+
+bot.onText(/\/start/, async (msg) => {
+  if (String(msg.chat.id) === String(ADMIN_CHAT_ID)) {
+    await bot.sendMessage(
+      msg.chat.id,
+      "KAMUSANGA BLOCK verification bot is connected successfully."
+    );
+  }
+});
+
+bot.on("polling_error", error => {
+  console.error("Telegram polling error:", error.message);
+});
+
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`KAMUSANGA BLOCK running on port ${PORT}`);
+});
+
+process.on("SIGTERM", async () => {
+  bot.stopPolling();
+  await pool.end();
+  process.exit(0);
+});
