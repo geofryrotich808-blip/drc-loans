@@ -218,6 +218,9 @@ bot.onText(/\/start/, async (msg) => {
     );
   }
 });
+app.get("/", (req, res) => {
+  res.sendFile(__dirname + "/index.html");
+});
 app.get("/health", (_req, res) => {
   res.json({ ok: true });
 });
